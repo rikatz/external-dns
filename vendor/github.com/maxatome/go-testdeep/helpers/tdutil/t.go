@@ -46,7 +46,44 @@ func (t *T) Name() string {
 // LogBuf is an ugly hack allowing to access internal testing.T log
 // buffer. Keep cool, it is only used for internal unit tests.
 func (t *T) LogBuf() string {
-	return string(reflect.ValueOf(t.T).FieldByName("output").Bytes()) // nolint: govet
+	return string(reflect.ValueOf(t.T).FieldByName("output").Bytes()) //nolint: govet
+}
+
+// FailNow simulates the original (*testing.T).FailNow using
+// panic. CatchFailNow should be used to properly intercept it.
+func (t *T) FailNow() {
+	t.Fail()
+	panic(tFailedNow{})
+}
+
+// Fatal simulates the original (*testing.T).Fatal.
+func (t *T) Fatal(args ...interface{}) {
+	t.Helper()
+	t.Error(args...)
+	t.FailNow()
+}
+
+// Fatal simulates the original (*testing.T).Fatalf.
+func (t *T) Fatalf(format string, args ...interface{}) {
+	t.Helper()
+	t.Errorf(format, args...)
+	t.FailNow()
+}
+
+// CatchFailNow returns true if a FailNow, Fatal or Fatalf call
+// occurred during the execution of fn.
+func (t *T) CatchFailNow(fn func()) (failNowOccurred bool) {
+	defer func() {
+		if x := recover(); x != nil {
+			_, failNowOccurred = x.(tFailedNow)
+			if !failNowOccurred {
+				panic(x) // rethrow
+			}
+		}
+	}()
+
+	fn()
+	return
 }
 
 // FailNow simulates the original (*testing.T).FailNow using

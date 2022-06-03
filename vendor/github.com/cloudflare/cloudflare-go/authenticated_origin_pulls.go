@@ -3,8 +3,6 @@ package cloudflare
 import (
 	"encoding/json"
 	"time"
-
-	"github.com/pkg/errors"
 )
 
 // AuthenticatedOriginPulls represents global AuthenticatedOriginPulls (tls_client_auth) metadata.
@@ -32,7 +30,7 @@ func (api *API) GetAuthenticatedOriginPullsStatus(zoneID string) (AuthenticatedO
 	}
 	var r AuthenticatedOriginPullsResponse
 	if err := json.Unmarshal(res, &r); err != nil {
-		return AuthenticatedOriginPulls{}, errors.Wrap(err, errUnmarshalError)
+		return AuthenticatedOriginPulls{}, fmt.Errorf("%s: %w", errUnmarshalError, err)
 	}
 	return r.Result, nil
 }
@@ -59,7 +57,7 @@ func (api *API) SetAuthenticatedOriginPullsStatus(zoneID string, enable bool) (A
 	}
 	var r AuthenticatedOriginPullsResponse
 	if err := json.Unmarshal(res, &r); err != nil {
-		return AuthenticatedOriginPulls{}, errors.Wrap(err, errUnmarshalError)
+		return AuthenticatedOriginPulls{}, fmt.Errorf("%s: %w", errUnmarshalError, err)
 	}
 	return r.Result, nil
 }

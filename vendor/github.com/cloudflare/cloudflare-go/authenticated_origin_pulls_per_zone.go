@@ -3,8 +3,6 @@ package cloudflare
 import (
 	"encoding/json"
 	"time"
-
-	"github.com/pkg/errors"
 )
 
 // PerZoneAuthenticatedOriginPullsSettings represents the settings for Per Zone AuthenticatedOriginPulls.
@@ -58,7 +56,7 @@ func (api *API) GetPerZoneAuthenticatedOriginPullsStatus(zoneID string) (PerZone
 	}
 	var r PerZoneAuthenticatedOriginPullsSettingsResponse
 	if err := json.Unmarshal(res, &r); err != nil {
-		return PerZoneAuthenticatedOriginPullsSettings{}, errors.Wrap(err, errUnmarshalError)
+		return PerZoneAuthenticatedOriginPullsSettings{}, fmt.Errorf("%s: %w", errUnmarshalError, err)
 	}
 	return r.Result, nil
 }
@@ -79,7 +77,7 @@ func (api *API) SetPerZoneAuthenticatedOriginPullsStatus(zoneID string, enable b
 	}
 	var r PerZoneAuthenticatedOriginPullsSettingsResponse
 	if err := json.Unmarshal(res, &r); err != nil {
-		return PerZoneAuthenticatedOriginPullsSettings{}, errors.Wrap(err, errUnmarshalError)
+		return PerZoneAuthenticatedOriginPullsSettings{}, fmt.Errorf("%s: %w", errUnmarshalError, err)
 	}
 	return r.Result, nil
 }
@@ -95,7 +93,7 @@ func (api *API) UploadPerZoneAuthenticatedOriginPullsCertificate(zoneID string, 
 	}
 	var r PerZoneAuthenticatedOriginPullsCertificateResponse
 	if err := json.Unmarshal(res, &r); err != nil {
-		return PerZoneAuthenticatedOriginPullsCertificateDetails{}, errors.Wrap(err, errUnmarshalError)
+		return PerZoneAuthenticatedOriginPullsCertificateDetails{}, fmt.Errorf("%s: %w", errUnmarshalError, err)
 	}
 	return r.Result, nil
 }
@@ -111,7 +109,7 @@ func (api *API) ListPerZoneAuthenticatedOriginPullsCertificates(zoneID string) (
 	}
 	var r PerZoneAuthenticatedOriginPullsCertificatesResponse
 	if err := json.Unmarshal(res, &r); err != nil {
-		return []PerZoneAuthenticatedOriginPullsCertificateDetails{}, errors.Wrap(err, errUnmarshalError)
+		return []PerZoneAuthenticatedOriginPullsCertificateDetails{}, fmt.Errorf("%s: %w", errUnmarshalError, err)
 	}
 	return r.Result, nil
 }
@@ -127,7 +125,7 @@ func (api *API) GetPerZoneAuthenticatedOriginPullsCertificateDetails(zoneID, cer
 	}
 	var r PerZoneAuthenticatedOriginPullsCertificateResponse
 	if err := json.Unmarshal(res, &r); err != nil {
-		return PerZoneAuthenticatedOriginPullsCertificateDetails{}, errors.Wrap(err, errUnmarshalError)
+		return PerZoneAuthenticatedOriginPullsCertificateDetails{}, fmt.Errorf("%s: %w", errUnmarshalError, err)
 	}
 	return r.Result, nil
 }
@@ -143,7 +141,7 @@ func (api *API) DeletePerZoneAuthenticatedOriginPullsCertificate(zoneID, certifi
 	}
 	var r PerZoneAuthenticatedOriginPullsCertificateResponse
 	if err := json.Unmarshal(res, &r); err != nil {
-		return PerZoneAuthenticatedOriginPullsCertificateDetails{}, errors.Wrap(err, errUnmarshalError)
+		return PerZoneAuthenticatedOriginPullsCertificateDetails{}, fmt.Errorf("%s: %w", errUnmarshalError, err)
 	}
 	return r.Result, nil
 }

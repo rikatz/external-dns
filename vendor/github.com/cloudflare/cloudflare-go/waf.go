@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"net/url"
 	"strconv"
-
-	"github.com/pkg/errors"
 )
 
 // WAFPackage represents a WAF package configuration.
@@ -126,7 +124,7 @@ func (api *API) ListWAFPackages(zoneID string) ([]WAFPackage, error) {
 		var p WAFPackagesResponse
 		err = json.Unmarshal(res, &p)
 		if err != nil {
-			return []WAFPackage{}, errors.Wrap(err, errUnmarshalError)
+			return []WAFPackage{}, fmt.Errorf("%s: %w", errUnmarshalError, err)
 		}
 
 		if !p.Success {
@@ -159,7 +157,7 @@ func (api *API) WAFPackage(zoneID, packageID string) (WAFPackage, error) {
 	var r WAFPackageResponse
 	err = json.Unmarshal(res, &r)
 	if err != nil {
-		return WAFPackage{}, errors.Wrap(err, errUnmarshalError)
+		return WAFPackage{}, fmt.Errorf("%s: %w", errUnmarshalError, err)
 	}
 
 	return r.Result, nil
@@ -178,7 +176,7 @@ func (api *API) UpdateWAFPackage(zoneID, packageID string, opts WAFPackageOption
 	var r WAFPackageResponse
 	err = json.Unmarshal(res, &r)
 	if err != nil {
-		return WAFPackage{}, errors.Wrap(err, errUnmarshalError)
+		return WAFPackage{}, fmt.Errorf("%s: %w", errUnmarshalError, err)
 	}
 	return r.Result, nil
 }
@@ -210,7 +208,7 @@ func (api *API) ListWAFGroups(zoneID, packageID string) ([]WAFGroup, error) {
 		var r WAFGroupsResponse
 		err = json.Unmarshal(res, &r)
 		if err != nil {
-			return []WAFGroup{}, errors.Wrap(err, errUnmarshalError)
+			return []WAFGroup{}, fmt.Errorf("%s: %w", errUnmarshalError, err)
 		}
 
 		if !r.Success {
@@ -242,7 +240,7 @@ func (api *API) WAFGroup(zoneID, packageID, groupID string) (WAFGroup, error) {
 	var r WAFGroupResponse
 	err = json.Unmarshal(res, &r)
 	if err != nil {
-		return WAFGroup{}, errors.Wrap(err, errUnmarshalError)
+		return WAFGroup{}, fmt.Errorf("%s: %w", errUnmarshalError, err)
 	}
 
 	return r.Result, nil
@@ -262,7 +260,7 @@ func (api *API) UpdateWAFGroup(zoneID, packageID, groupID, mode string) (WAFGrou
 	var r WAFGroupResponse
 	err = json.Unmarshal(res, &r)
 	if err != nil {
-		return WAFGroup{}, errors.Wrap(err, errUnmarshalError)
+		return WAFGroup{}, fmt.Errorf("%s: %w", errUnmarshalError, err)
 	}
 	return r.Result, nil
 }
@@ -294,7 +292,7 @@ func (api *API) ListWAFRules(zoneID, packageID string) ([]WAFRule, error) {
 		var r WAFRulesResponse
 		err = json.Unmarshal(res, &r)
 		if err != nil {
-			return []WAFRule{}, errors.Wrap(err, errUnmarshalError)
+			return []WAFRule{}, fmt.Errorf("%s: %w", errUnmarshalError, err)
 		}
 
 		if !r.Success {
@@ -327,7 +325,7 @@ func (api *API) WAFRule(zoneID, packageID, ruleID string) (WAFRule, error) {
 	var r WAFRuleResponse
 	err = json.Unmarshal(res, &r)
 	if err != nil {
-		return WAFRule{}, errors.Wrap(err, errUnmarshalError)
+		return WAFRule{}, fmt.Errorf("%s: %w", errUnmarshalError, err)
 	}
 
 	return r.Result, nil
@@ -347,7 +345,7 @@ func (api *API) UpdateWAFRule(zoneID, packageID, ruleID, mode string) (WAFRule, 
 	var r WAFRuleResponse
 	err = json.Unmarshal(res, &r)
 	if err != nil {
-		return WAFRule{}, errors.Wrap(err, errUnmarshalError)
+		return WAFRule{}, fmt.Errorf("%s: %w", errUnmarshalError, err)
 	}
 	return r.Result, nil
 }

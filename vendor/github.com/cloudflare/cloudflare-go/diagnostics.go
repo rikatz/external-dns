@@ -3,8 +3,6 @@ package cloudflare
 import (
 	"encoding/json"
 	"net/http"
-
-	"github.com/pkg/errors"
 )
 
 // DiagnosticsTracerouteConfiguration is the overarching structure of the
@@ -94,7 +92,7 @@ func (api *API) PerformTraceroute(accountID string, targets, colos []string, tra
 	var diagnosticsResponse DiagnosticsTracerouteResponse
 	err = json.Unmarshal(res, &diagnosticsResponse)
 	if err != nil {
-		return []DiagnosticsTracerouteResponseResult{}, errors.Wrap(err, errUnmarshalError)
+		return []DiagnosticsTracerouteResponseResult{}, fmt.Errorf("%s: %w", errUnmarshalError, err)
 	}
 
 	return diagnosticsResponse.Result, nil

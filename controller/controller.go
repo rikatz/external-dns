@@ -18,31 +18,132 @@ package controller
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"sync"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	log "github.com/sirupsen/logrus"
 
 	"sigs.k8s.io/external-dns/endpoint"
-	"sigs.k8s.io/external-dns/pkg/events"
 	"sigs.k8s.io/external-dns/plan"
 	"sigs.k8s.io/external-dns/provider"
 	"sigs.k8s.io/external-dns/registry"
 	"sigs.k8s.io/external-dns/source"
 )
 
+var (
+	registryErrorsTotal = prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Namespace: "external_dns",
+			Subsystem: "registry",
+			Name:      "errors_total",
+			Help:      "Number of Registry errors.",
+		},
+	)
+	sourceErrorsTotal = prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Namespace: "external_dns",
+			Subsystem: "source",
+			Name:      "errors_total",
+			Help:      "Number of Source errors.",
+		},
+	)
+	sourceEndpointsTotal = prometheus.NewGauge(
+		prometheus.GaugeOpts{
+			Namespace: "external_dns",
+			Subsystem: "source",
+			Name:      "endpoints_total",
+			Help:      "Number of Endpoints in all sources",
+		},
+	)
+	registryEndpointsTotal = prometheus.NewGauge(
+		prometheus.GaugeOpts{
+			Namespace: "external_dns",
+			Subsystem: "registry",
+			Name:      "endpoints_total",
+			Help:      "Number of Endpoints in the registry",
+		},
+	)
+	lastSyncTimestamp = prometheus.NewGauge(
+		prometheus.GaugeOpts{
+			Namespace: "external_dns",
+			Subsystem: "controller",
+			Name:      "last_sync_timestamp_seconds",
+			Help:      "Timestamp of last successful sync with the DNS provider",
+		},
+	)
+	controllerNoChangesTotal = prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Namespace: "external_dns",
+			Subsystem: "controller",
+			Name:      "no_op_runs_total",
+			Help:      "Number of reconcile loops ending up with no changes on the DNS provider side.",
+		},
+	)
+	deprecatedRegistryErrors = prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Subsystem: "registry",
+			Name:      "errors_total",
+			Help:      "Number of Registry errors.",
+		},
+	)
+	deprecatedSourceErrors = prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Subsystem: "source",
+			Name:      "errors_total",
+			Help:      "Number of Source errors.",
+		},
+	)
+	registryARecords = prometheus.NewGauge(
+		prometheus.GaugeOpts{
+			Namespace: "external_dns",
+			Subsystem: "registry",
+			Name:      "a_records",
+			Help:      "Number of Registry A records.",
+		},
+	)
+	sourceARecords = prometheus.NewGauge(
+		prometheus.GaugeOpts{
+			Namespace: "external_dns",
+			Subsystem: "source",
+			Name:      "a_records",
+			Help:      "Number of Source A records.",
+		},
+	)
+	verifiedARecords = prometheus.NewGauge(
+		prometheus.GaugeOpts{
+			Namespace: "external_dns",
+			Subsystem: "controller",
+			Name:      "verified_a_records",
+			Help:      "Number of DNS A-records that exists both in source and registry.",
+		},
+	)
+)
+
+func init() {
+	prometheus.MustRegister(registryErrorsTotal)
+	prometheus.MustRegister(sourceErrorsTotal)
+	prometheus.MustRegister(sourceEndpointsTotal)
+	prometheus.MustRegister(registryEndpointsTotal)
+	prometheus.MustRegister(lastSyncTimestamp)
+	prometheus.MustRegister(deprecatedRegistryErrors)
+	prometheus.MustRegister(deprecatedSourceErrors)
+	prometheus.MustRegister(controllerNoChangesTotal)
+	prometheus.MustRegister(registryARecords)
+	prometheus.MustRegister(sourceARecords)
+	prometheus.MustRegister(verifiedARecords)
+}
+
 // Controller is responsible for orchestrating the different components.
 // It works in the following way:
-// * Ask the DNS provider for the current list of endpoints.
+// * Ask the DNS provider for current list of endpoints.
 // * Ask the Source for the desired list of endpoints.
-// * Take both lists and calculate a Plan to move current towards the desired state.
+// * Take both lists and calculate a Plan to move current towards desired state.
 // * Tell the DNS provider to apply the changes calculated by the Plan.
 type Controller struct {
 	Source   source.Source
 	Registry registry.Registry
-	// The policy that defines which change to DNS records is allowed
+	// The policy that defines which changes to DNS records are allowed
 	Policy plan.Policy
 	// The interval between individual synchronizations
 	Interval time.Duration
@@ -50,69 +151,51 @@ type Controller struct {
 	DomainFilter endpoint.DomainFilterInterface
 	// The nextRunAt used for throttling and batching reconciliation
 	nextRunAt time.Time
-	// The runAtMutex is for atomic updating of nextRunAt and lastRunAt
-	runAtMutex sync.Mutex
-	// The lastRunAt used for throttling and batching reconciliation
-	lastRunAt    time.Time
-	EventEmitter events.EventEmitter
-	// MangedRecordTypes are DNS record types that will be considered for management.
+	// The nextRunAtMux is for atomic updating of nextRunAt
+	nextRunAtMux sync.Mutex
+	// DNS record types that will be considered for management
 	ManagedRecordTypes []string
-	// ExcludeRecordTypes are DNS record types that will be excluded from management.
-	ExcludeRecordTypes []string
-	// MinEventSyncInterval is used as a window for batching events
+	// MinEventSyncInterval is used as window for batching events
 	MinEventSyncInterval time.Duration
-	// Old txt-owner value we need to migrate from
-	TXTOwnerOld string
 }
 
 // RunOnce runs a single iteration of a reconciliation loop.
 func (c *Controller) RunOnce(ctx context.Context) error {
-	lastReconcileTimestamp.Gauge.SetToCurrentTime()
-
-	c.runAtMutex.Lock()
-	c.lastRunAt = time.Now()
-	c.runAtMutex.Unlock()
-
-	regRecords, err := c.Registry.Records(ctx)
+	records, err := c.Registry.Records(ctx)
 	if err != nil {
-		registryErrorsTotal.Counter.Inc()
-		deprecatedRegistryErrors.Counter.Inc()
+		registryErrorsTotal.Inc()
+		deprecatedRegistryErrors.Inc()
 		return err
 	}
 
-	registryEndpointsTotal.Gauge.Set(float64(len(regRecords)))
+	missingRecords := c.Registry.MissingRecords()
 
-	countAddressRecords(regRecords, registryRecords)
+	registryEndpointsTotal.Set(float64(len(records)))
+	regARecords := filterARecords(records)
+	registryARecords.Set(float64(len(regARecords)))
+	ctx = context.WithValue(ctx, provider.RecordsContextKey, records)
 
-	ctx = context.WithValue(ctx, provider.RecordsContextKey, regRecords)
-
-	sourceEndpoints, err := c.Source.Endpoints(ctx)
+	endpoints, err := c.Source.Endpoints(ctx)
 	if err != nil {
-		sourceErrorsTotal.Counter.Inc()
-		deprecatedSourceErrors.Counter.Inc()
+		sourceErrorsTotal.Inc()
+		deprecatedSourceErrors.Inc()
 		return err
 	}
-
-	sourceEndpointsTotal.Gauge.Set(float64(len(sourceEndpoints)))
-
-	countAddressRecords(sourceEndpoints, sourceRecords)
-	countMatchingAddressRecords(sourceEndpoints, regRecords, verifiedRecords)
-
-	endpoints, err := c.Registry.AdjustEndpoints(sourceEndpoints)
-	if err != nil {
-		return fmt.Errorf("adjusting endpoints: %w", err)
-	}
-	registryFilter := c.Registry.GetDomainFilter()
+	sourceEndpointsTotal.Set(float64(len(endpoints)))
+	srcARecords := filterARecords(endpoints)
+	sourceARecords.Set(float64(len(srcARecords)))
+	vRecords := fetchMatchingARecords(endpoints, records)
+	verifiedARecords.Set(float64(len(vRecords)))
+	endpoints = c.Registry.AdjustEndpoints(endpoints)
 
 	plan := &plan.Plan{
-		Policies:       []plan.Policy{c.Policy},
-		Current:        regRecords,
-		Desired:        endpoints,
-		DomainFilter:   endpoint.MatchAllDomainFilters{c.DomainFilter, registryFilter},
-		ManagedRecords: c.ManagedRecordTypes,
-		ExcludeRecords: c.ExcludeRecordTypes,
-		OwnerID:        c.Registry.OwnerID(),
-		OldOwnerID:     c.TXTOwnerOld,
+		Policies:           []plan.Policy{c.Policy},
+		Current:            records,
+		Desired:            endpoints,
+		Missing:            missingRecords,
+		DomainFilter:       endpoint.MatchAllDomainFilters{c.DomainFilter, c.Registry.GetDomainFilter()},
+		PropertyComparator: c.Registry.PropertyValuesEqual,
+		ManagedRecords:     c.ManagedRecordTypes,
 	}
 
 	plan = plan.Calculate()
@@ -120,56 +203,55 @@ func (c *Controller) RunOnce(ctx context.Context) error {
 	if plan.Changes.HasChanges() {
 		err = c.Registry.ApplyChanges(ctx, plan.Changes)
 		if err != nil {
-			registryErrorsTotal.Counter.Inc()
-			deprecatedRegistryErrors.Counter.Inc()
-			emitChangeEvent(c.EventEmitter, plan.Changes, events.RecordError)
+			registryErrorsTotal.Inc()
+			deprecatedRegistryErrors.Inc()
 			return err
 		}
-		emitChangeEvent(c.EventEmitter, plan.Changes, events.RecordReady)
 	} else {
-		controllerNoChangesTotal.Counter.Inc()
+		controllerNoChangesTotal.Inc()
 		log.Info("All records are already up to date")
 	}
 
-	lastSyncTimestamp.Gauge.SetToCurrentTime()
-
+	lastSyncTimestamp.SetToCurrentTime()
 	return nil
 }
 
-func earliest(r time.Time, times ...time.Time) time.Time {
-	for _, t := range times {
-		if t.Before(r) {
-			r = t
+// Checks and returns the intersection of A records in endpoint and registry.
+func fetchMatchingARecords(endpoints []*endpoint.Endpoint, registryRecords []*endpoint.Endpoint) []string {
+	aRecords := filterARecords(endpoints)
+	recordsMap := make(map[string]struct{})
+	for _, regRecord := range registryRecords {
+		recordsMap[regRecord.DNSName] = struct{}{}
+	}
+	var cm []string
+	for _, sourceRecord := range aRecords {
+		if _, found := recordsMap[sourceRecord]; found {
+			cm = append(cm, sourceRecord)
 		}
 	}
-	return r
+	return cm
 }
 
-func latest(r time.Time, times ...time.Time) time.Time {
-	for _, t := range times {
-		if t.After(r) {
-			r = t
+func filterARecords(endpoints []*endpoint.Endpoint) []string {
+	var aRecords []string
+	for _, endPoint := range endpoints {
+		if endPoint.RecordType == endpoint.RecordTypeA {
+			aRecords = append(aRecords, endPoint.DNSName)
 		}
 	}
-	return r
+	return aRecords
 }
 
 // ScheduleRunOnce makes sure execution happens at most once per interval.
 func (c *Controller) ScheduleRunOnce(now time.Time) {
-	c.runAtMutex.Lock()
-	defer c.runAtMutex.Unlock()
-	c.nextRunAt = latest(
-		c.lastRunAt.Add(c.MinEventSyncInterval),
-		earliest(
-			now.Add(5*time.Second),
-			c.nextRunAt,
-		),
-	)
+	c.nextRunAtMux.Lock()
+	defer c.nextRunAtMux.Unlock()
+	c.nextRunAt = now.Add(c.MinEventSyncInterval)
 }
 
 func (c *Controller) ShouldRunOnce(now time.Time) bool {
-	c.runAtMutex.Lock()
-	defer c.runAtMutex.Unlock()
+	c.nextRunAtMux.Lock()
+	defer c.nextRunAtMux.Unlock()
 	if now.Before(c.nextRunAt) {
 		return false
 	}
@@ -178,33 +260,20 @@ func (c *Controller) ShouldRunOnce(now time.Time) bool {
 }
 
 // Run runs RunOnce in a loop with a delay until context is canceled
-func (c *Controller) Run(ctx context.Context) error {
+func (c *Controller) Run(ctx context.Context) {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
-	var softErrorCount int
 	for {
 		if c.ShouldRunOnce(time.Now()) {
 			if err := c.RunOnce(ctx); err != nil {
-				if errors.Is(err, provider.SoftError) {
-					softErrorCount++
-					consecutiveSoftErrors.Gauge.Set(float64(softErrorCount))
-					log.Errorf("Failed to do run once: %v (consecutive soft errors: %d)", err, softErrorCount)
-				} else {
-					return fmt.Errorf("failed to do run once: %w", err)
-				}
-			} else {
-				if softErrorCount > 0 {
-					log.Infof("Reconciliation succeeded after %d consecutive soft errors", softErrorCount)
-				}
-				softErrorCount = 0
-				consecutiveSoftErrors.Gauge.Set(0)
+				log.Error(err)
 			}
 		}
 		select {
 		case <-ticker.C:
 		case <-ctx.Done():
 			log.Info("Terminating main controller loop")
-			return nil
+			return
 		}
 	}
 }

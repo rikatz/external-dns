@@ -19,20 +19,34 @@ package registry
 import (
 	"context"
 
+	log "github.com/sirupsen/logrus"
+
 	"sigs.k8s.io/external-dns/endpoint"
 	"sigs.k8s.io/external-dns/plan"
 )
 
-// Registry tracks ownership of DNS records managed by external-dns.
+// Registry is an interface which should enables ownership concept in external-dns
+// Records() returns ALL records registered with DNS provider
+// each entry includes owner information
+// ApplyChanges(changes *plan.Changes) propagates the changes to the DNS Provider API and correspondingly updates ownership depending on type of registry being used
 type Registry interface {
-	// Records returns all DNS records known to the registry, including ownership metadata.
 	Records(ctx context.Context) ([]*endpoint.Endpoint, error)
-	// ApplyChanges propagates the given changes to the DNS provider and updates ownership records accordingly.
 	ApplyChanges(ctx context.Context, changes *plan.Changes) error
-	// AdjustEndpoints normalises endpoints before they are processed by the planner.
-	AdjustEndpoints(endpoints []*endpoint.Endpoint) ([]*endpoint.Endpoint, error)
-	// GetDomainFilter returns the domain filter configured for the underlying provider.
+	PropertyValuesEqual(attribute string, previous string, current string) bool
+	AdjustEndpoints(endpoints []*endpoint.Endpoint) []*endpoint.Endpoint
 	GetDomainFilter() endpoint.DomainFilterInterface
-	// OwnerID returns the owner identifier used to claim DNS records.
-	OwnerID() string
+	MissingRecords() []*endpoint.Endpoint
+}
+
+//TODO(ideahitme): consider moving this to Plan
+func filterOwnedRecords(ownerID string, eps []*endpoint.Endpoint) []*endpoint.Endpoint {
+	filtered := []*endpoint.Endpoint{}
+	for _, ep := range eps {
+		if endpointOwner, ok := ep.Labels[endpoint.OwnerLabelKey]; !ok || endpointOwner != ownerID {
+			log.Debugf(`Skipping endpoint %v because owner id does not match, found: "%s", required: "%s"`, ep, endpointOwner, ownerID)
+			continue
+		}
+		filtered = append(filtered, ep)
+	}
+	return filtered
 }

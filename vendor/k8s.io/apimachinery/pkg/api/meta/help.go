@@ -176,6 +176,9 @@ func ExtractList(obj runtime.Object) ([]runtime.Object, error) {
 	if err != nil {
 		return nil, err
 	}
+	if items.IsNil() {
+		return nil, nil
+	}
 	list := make([]runtime.Object, items.Len())
 	for i := range list {
 		raw := items.Index(i)

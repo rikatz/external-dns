@@ -1,0 +1,22 @@
+approvers:
+  - knobunc
+  - Miciah
+  - candita
+  - rfredette
+  - alebedev87
+  - gcs278
+  - grzpiotrowski
+  - Thealisyed
+  - rikatz
+  - davidesalerno
+  - bentito
+reviewers:
+  - rfredette
+  - alebedev87
+  - gcs278
+  - grzpiotrowski
+  - Thealisyed
+  - rikatz
+  - davidesalerno
+  - bentito
+component: DNS

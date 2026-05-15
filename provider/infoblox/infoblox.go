@@ -30,6 +30,7 @@ import (
 	"github.com/sirupsen/logrus"
 
 	"sigs.k8s.io/external-dns/endpoint"
+	"sigs.k8s.io/external-dns/pkg/apis/externaldns"
 	"sigs.k8s.io/external-dns/pkg/rfc2317"
 	"sigs.k8s.io/external-dns/plan"
 	"sigs.k8s.io/external-dns/provider"
@@ -123,6 +124,27 @@ func (mrb *ExtendedRequestBuilder) BuildRequest(t ibclient.RequestType, obj ibcl
 		req.URL.RawQuery = query.Encode()
 	}
 	return
+}
+
+// New creates an Infoblox provider from the standard factory configuration.
+func New(_ context.Context, cfg *externaldns.Config, domainFilter *endpoint.DomainFilter) (provider.Provider, error) {
+	return NewInfobloxProvider(StartupConfig{
+		DomainFilter:  *domainFilter,
+		ZoneIDFilter:  provider.NewZoneIDFilter(cfg.ZoneIDFilter),
+		Host:          cfg.InfobloxGridHost,
+		Port:          cfg.InfobloxWapiPort,
+		Username:      cfg.InfobloxWapiUsername,
+		Password:      cfg.InfobloxWapiPassword,
+		Version:       cfg.InfobloxWapiVersion,
+		SSLVerify:     cfg.InfobloxSSLVerify,
+		View:          cfg.InfobloxView,
+		MaxResults:    cfg.InfobloxMaxResults,
+		DryRun:        cfg.DryRun,
+		FQDNRegEx:     cfg.InfobloxFQDNRegEx,
+		NameRegEx:     cfg.InfobloxNameRegEx,
+		CreatePTR:     cfg.InfobloxCreatePTR,
+		CacheDuration: cfg.InfobloxCacheDuration,
+	})
 }
 
 // NewInfobloxProvider creates a new Infoblox provider.

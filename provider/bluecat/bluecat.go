@@ -33,6 +33,7 @@ import (
 	log "github.com/sirupsen/logrus"
 
 	"sigs.k8s.io/external-dns/endpoint"
+	"sigs.k8s.io/external-dns/pkg/apis/externaldns"
 	"sigs.k8s.io/external-dns/plan"
 	"sigs.k8s.io/external-dns/provider"
 	api "sigs.k8s.io/external-dns/provider/bluecat/gateway"
@@ -57,6 +58,25 @@ type BluecatProvider struct {
 type bluecatRecordSet struct {
 	obj interface{}
 	res interface{}
+}
+
+// New creates a BlueCat provider from the standard factory configuration.
+func New(_ context.Context, cfg *externaldns.Config, domainFilter *endpoint.DomainFilter) (provider.Provider, error) {
+	return NewBluecatProvider(
+		cfg.BluecatConfigFile,
+		cfg.BluecatDNSConfiguration,
+		cfg.BluecatDNSServerName,
+		cfg.BluecatDNSDeployType,
+		cfg.BluecatDNSView,
+		cfg.BluecatGatewayHost,
+		cfg.BluecatRootZone,
+		cfg.TXTPrefix,
+		cfg.TXTSuffix,
+		*domainFilter,
+		provider.NewZoneIDFilter(cfg.ZoneIDFilter),
+		cfg.DryRun,
+		cfg.BluecatSkipTLSVerify,
+	)
 }
 
 // NewBluecatProvider creates a new Bluecat provider.

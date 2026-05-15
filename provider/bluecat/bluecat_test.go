@@ -245,7 +245,7 @@ func TestBluecatRecords(t *testing.T) {
 	}
 
 	provider := newBluecatProvider(
-		endpoint.NewDomainFilter([]string{"example.com"}),
+		*endpoint.NewDomainFilter([]string{"example.com"}),
 		provider.NewZoneIDFilter([]string{""}), false, client)
 
 	for _, ti := range tests {
@@ -268,7 +268,7 @@ func TestBluecatApplyChangesCreate(t *testing.T) {
 	}
 
 	provider := newBluecatProvider(
-		endpoint.NewDomainFilter([]string{"example.com"}),
+		*endpoint.NewDomainFilter([]string{"example.com"}),
 		provider.NewZoneIDFilter([]string{""}), false, client)
 
 	for _, ti := range tests {
@@ -306,7 +306,7 @@ func TestBluecatApplyChangesDelete(t *testing.T) {
 	}
 
 	provider := newBluecatProvider(
-		endpoint.NewDomainFilter([]string{"example.com"}),
+		*endpoint.NewDomainFilter([]string{"example.com"}),
 		provider.NewZoneIDFilter([]string{""}), false, client)
 
 	for _, ti := range tests {
@@ -344,7 +344,7 @@ func TestBluecatApplyChangesDeleteWithOwner(t *testing.T) {
 	}
 
 	provider := newBluecatProvider(
-		endpoint.NewDomainFilter([]string{"example.com"}),
+		*endpoint.NewDomainFilter([]string{"example.com"}),
 		provider.NewZoneIDFilter([]string{""}), false, client)
 
 	for _, ti := range tests {
@@ -396,7 +396,7 @@ func TestBluecatRecordset(t *testing.T) {
 	}
 
 	provider := newBluecatProvider(
-		endpoint.NewDomainFilter([]string{"example.com"}),
+		*endpoint.NewDomainFilter([]string{"example.com"}),
 		provider.NewZoneIDFilter([]string{""}), false, client)
 
 	// Test txt records for recordSet function

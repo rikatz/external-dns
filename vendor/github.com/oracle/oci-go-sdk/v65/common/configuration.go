@@ -1,4 +1,4 @@
-// Copyright (c) 2016, 2018, 2020, Oracle and/or its affiliates.  All rights reserved.
+// Copyright (c) 2016, 2018, 2026, Oracle and/or its affiliates.  All rights reserved.
 // This software is dual-licensed to you under the Universal Permissive License (UPL) 1.0 as shown at https://oss.oracle.com/licenses/upl or Apache License 2.0 as shown at http://www.apache.org/licenses/LICENSE-2.0. You may choose either license.
 
 package common
@@ -9,10 +9,39 @@ import (
 	"fmt"
 	"io/ioutil"
 	"os"
-	"path"
+	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 )
+
+// AuthenticationType for auth
+type AuthenticationType string
+
+const (
+	// UserPrincipal is default auth type
+	UserPrincipal AuthenticationType = "user_principal"
+	// InstancePrincipal is used for instance principal auth type
+	InstancePrincipal AuthenticationType = "instance_principal"
+	// InstancePrincipalDelegationToken is used for instance principal delegation token auth type
+	InstancePrincipalDelegationToken AuthenticationType = "instance_principle_delegation_token"
+	// ResourcePrincipalDelegationToken is used for resource principal delegation token auth type
+	ResourcePrincipalDelegationToken AuthenticationType = "resource_principle_delegation_token"
+	// OAuth2DelegationToken is used for oauth delegation token auth type
+	OAuthDelegationToken AuthenticationType = "oauth_delegation_token"
+	// WorkloadIdentityFederation is used for token exchange grant auth type
+	WorkloadIdentityFederation AuthenticationType = "workload_identity_federation"
+	// UnknownAuthenticationType is used for none meaningful auth type
+	UnknownAuthenticationType AuthenticationType = "unknown_auth_type"
+)
+
+// AuthConfig is used for getting auth related paras in config file
+type AuthConfig struct {
+	AuthType AuthenticationType
+	// IsFromConfigFile is used to point out if the authConfig is from configuration file
+	IsFromConfigFile bool
+	OboToken         *string
+}
 
 // ConfigurationProvider wraps information about the account owner
 type ConfigurationProvider interface {
@@ -21,9 +50,39 @@ type ConfigurationProvider interface {
 	UserOCID() (string, error)
 	KeyFingerprint() (string, error)
 	Region() (string, error)
+	// AuthType() is used for specify the needed auth type, like UserPrincipal, InstancePrincipal, etc.
+	AuthType() (AuthConfig, error)
 }
 
-// IsConfigurationProviderValid Tests all parts of the configuration provider do not return an error
+var fileMutex = sync.Mutex{}
+var fileCache = make(map[string][]byte)
+
+// Reads the file contents from cache if present otherwise reads the file.
+// If file to be read is frequently updated/refreshed, please use readFile(filename) as readFileFromCache(filename) might return the old contents from the cache.
+func readFileFromCache(filename string) ([]byte, error) {
+	fileMutex.Lock()
+	defer fileMutex.Unlock()
+	val, ok := fileCache[filename]
+	if ok {
+		return val, nil
+	}
+	val, err := ioutil.ReadFile(filename)
+	if err == nil {
+		fileCache[filename] = val
+	}
+	return val, err
+}
+
+// Reads the file and returns the contents
+func readFile(filename string) ([]byte, error) {
+	fileMutex.Lock()
+	defer fileMutex.Unlock()
+	val, err := os.ReadFile(filename)
+	return val, err
+}
+
+// IsConfigurationProviderValid Tests all parts of the configuration provider do not return an error, this method will
+// not check AuthType(), since authType() is not required to be there.
 func IsConfigurationProviderValid(conf ConfigurationProvider) (ok bool, err error) {
 	baseFn := []func() (string, error){conf.TenancyOCID, conf.UserOCID, conf.KeyFingerprint, conf.Region, conf.KeyID}
 	for _, fn := range baseFn {
@@ -105,6 +164,10 @@ func (p rawConfigurationProvider) Region() (string, error) {
 	return canStringBeRegion(p.region)
 }
 
+func (p rawConfigurationProvider) AuthType() (AuthConfig, error) {
+	return AuthConfig{UnknownAuthenticationType, false, nil}, nil
+}
+
 // environmentConfigurationProvider reads configuration from environment variables
 type environmentConfigurationProvider struct {
 	PrivateKeyPassword        string
@@ -132,7 +195,7 @@ func (p environmentConfigurationProvider) PrivateRSAKey() (key *rsa.PrivateKey, 
 	}
 
 	expandedPath := expandPath(value)
-	pemFileContent, err := ioutil.ReadFile(expandedPath)
+	pemFileContent, err := readFileFromCache(expandedPath)
 	if err != nil {
 		Debugln("Can not read PrivateKey location from environment variable: " + environmentVariable)
 		return
@@ -166,6 +229,8 @@ func (p environmentConfigurationProvider) TenancyOCID() (value string, err error
 	var ok bool
 	if value, ok = os.LookupEnv(environmentVariable); !ok {
 		err = fmt.Errorf("can not read Tenancy from environment variable %s", environmentVariable)
+	} else if value == "" {
+		err = fmt.Errorf("tenancy OCID can not be empty when reading from environmental variable")
 	}
 	return
 }
@@ -175,6 +240,8 @@ func (p environmentConfigurationProvider) UserOCID() (value string, err error) {
 	var ok bool
 	if value, ok = os.LookupEnv(environmentVariable); !ok {
 		err = fmt.Errorf("can not read user id from environment variable %s", environmentVariable)
+	} else if value == "" {
+		err = fmt.Errorf("user OCID can not be empty when reading from environmental variable")
 	}
 	return
 }
@@ -184,6 +251,8 @@ func (p environmentConfigurationProvider) KeyFingerprint() (value string, err er
 	var ok bool
 	if value, ok = os.LookupEnv(environmentVariable); !ok {
 		err = fmt.Errorf("can not read fingerprint from environment variable %s", environmentVariable)
+	} else if value == "" {
+		err = fmt.Errorf("fingerprint can not be empty when reading from environmental variable")
 	}
 	return
 }
@@ -199,6 +268,11 @@ func (p environmentConfigurationProvider) Region() (value string, err error) {
 	return canStringBeRegion(value)
 }
 
+func (p environmentConfigurationProvider) AuthType() (AuthConfig, error) {
+	return AuthConfig{UnknownAuthenticationType, false, nil},
+		fmt.Errorf("unsupported, keep the interface")
+}
+
 // fileConfigurationProvider. reads configuration information from a file
 type fileConfigurationProvider struct {
 	//The path to the configuration file
@@ -212,6 +286,17 @@ type fileConfigurationProvider struct {
 
 	//ConfigFileInfo
 	FileInfo *configFileInfo
+
+	//Mutex to protect the config file
+	configMux sync.Mutex
+}
+
+type fileConfigurationProviderError struct {
+	err error
+}
+
+func (fpe fileConfigurationProviderError) Error() string {
+	return fmt.Sprintf("%s\nFor more info about config file and how to get required information, see https://docs.oracle.com/en-us/iaas/Content/API/Concepts/sdkconfig.htm", fpe.err)
 }
 
 // ConfigurationProviderFromFile creates a configuration provider from a configuration file
@@ -224,25 +309,28 @@ func ConfigurationProviderFromFile(configFilePath, privateKeyPassword string) (C
 	return fileConfigurationProvider{
 		ConfigPath:         configFilePath,
 		PrivateKeyPassword: privateKeyPassword,
-		Profile:            "DEFAULT"}, nil
+		Profile:            "DEFAULT",
+		configMux:          sync.Mutex{}}, nil
 }
 
 // ConfigurationProviderFromFileWithProfile creates a configuration provider from a configuration file
 // and the given profile
 func ConfigurationProviderFromFileWithProfile(configFilePath, profile, privateKeyPassword string) (ConfigurationProvider, error) {
 	if configFilePath == "" {
-		return nil, fmt.Errorf("config file path can not be empty")
+		return nil, fileConfigurationProviderError{err: fmt.Errorf("config file path can not be empty")}
 	}
 
 	return fileConfigurationProvider{
 		ConfigPath:         configFilePath,
 		PrivateKeyPassword: privateKeyPassword,
-		Profile:            profile}, nil
+		Profile:            profile,
+		configMux:          sync.Mutex{}}, nil
 }
 
 type configFileInfo struct {
-	UserOcid, Fingerprint, KeyFilePath, TenancyOcid, Region, Passphrase, SecurityTokenFilePath string
-	PresentConfiguration                                                                       byte
+	UserOcid, Fingerprint, KeyFilePath, TenancyOcid, Region, Passphrase, SecurityTokenFilePath, DelegationTokenFilePath,
+	AuthenticationType string
+	PresentConfiguration rune
 }
 
 const (
@@ -253,6 +341,8 @@ const (
 	hasKeyFile
 	hasPassphrase
 	hasSecurityTokenFile
+	hasDelegationTokenFile
+	hasAuthenticationType
 	none
 )
 
@@ -261,7 +351,7 @@ var profileRegex = regexp.MustCompile(`^\[(.*)\]`)
 func parseConfigFile(data []byte, profile string) (info *configFileInfo, err error) {
 
 	if len(data) == 0 {
-		return nil, fmt.Errorf("configuration file content is empty")
+		return nil, fileConfigurationProviderError{err: fmt.Errorf("configuration file content is empty")}
 	}
 
 	content := string(data)
@@ -269,17 +359,17 @@ func parseConfigFile(data []byte, profile string) (info *configFileInfo, err err
 
 	//Look for profile
 	for i, line := range splitContent {
-		if match := profileRegex.FindStringSubmatch(line); match != nil && len(match) > 1 && match[1] == profile {
+		if match := profileRegex.FindStringSubmatch(line); len(match) > 1 && match[1] == profile {
 			start := i + 1
 			return parseConfigAtLine(start, splitContent)
 		}
 	}
 
-	return nil, fmt.Errorf("configuration file did not contain profile: %s", profile)
+	return nil, fileConfigurationProviderError{err: fmt.Errorf("configuration file did not contain profile: %s", profile)}
 }
 
 func parseConfigAtLine(start int, content []string) (info *configFileInfo, err error) {
-	var configurationPresent byte
+	var configurationPresent rune
 	info = &configFileInfo{}
 	for i := start; i < len(content); i++ {
 		line := content[i]
@@ -314,6 +404,12 @@ func parseConfigAtLine(start int, content []string) (info *configFileInfo, err e
 		case "security_token_file":
 			configurationPresent = configurationPresent | hasSecurityTokenFile
 			info.SecurityTokenFilePath = value
+		case "delegation_token_file":
+			configurationPresent = configurationPresent | hasDelegationTokenFile
+			info.DelegationTokenFilePath = value
+		case "authentication_type":
+			configurationPresent = configurationPresent | hasAuthenticationType
+			info.AuthenticationType = value
 		}
 	}
 	info.PresentConfiguration = configurationPresent
@@ -323,19 +419,19 @@ func parseConfigAtLine(start int, content []string) (info *configFileInfo, err e
 
 // cleans and expands the path if it contains a tilde , returns the expanded path or the input path as is if not expansion
 // was performed
-func expandPath(filepath string) (expandedPath string) {
-	cleanedPath := path.Clean(filepath)
+func expandPath(filename string) (expandedPath string) {
+	cleanedPath := filepath.Clean(filename)
 	expandedPath = cleanedPath
 	if strings.HasPrefix(cleanedPath, "~") {
 		rest := cleanedPath[2:]
-		expandedPath = path.Join(getHomeFolder(), rest)
+		expandedPath = filepath.Join(getHomeFolder(), rest)
 	}
 	return
 }
 
 func openConfigFile(configFilePath string) (data []byte, err error) {
 	expandedPath := expandPath(configFilePath)
-	data, err = ioutil.ReadFile(expandedPath)
+	data, err = readFileFromCache(expandedPath)
 	if err != nil {
 		err = fmt.Errorf("can not read config file: %s due to: %s", configFilePath, err.Error())
 	}
@@ -348,17 +444,19 @@ func (p fileConfigurationProvider) String() string {
 }
 
 func (p fileConfigurationProvider) readAndParseConfigFile() (info *configFileInfo, err error) {
+	p.configMux.Lock()
+	defer p.configMux.Unlock()
 	if p.FileInfo != nil {
 		return p.FileInfo, nil
 	}
 
 	if p.ConfigPath == "" {
-		return nil, fmt.Errorf("configuration path can not be empty")
+		return nil, fileConfigurationProviderError{err: fmt.Errorf("configuration path can not be empty")}
 	}
 
 	data, err := openConfigFile(p.ConfigPath)
 	if err != nil {
-		err = fmt.Errorf("error while parsing config file: %s. Due to: %s", p.ConfigPath, err.Error())
+		err = fileConfigurationProviderError{err: fmt.Errorf("error while parsing config file: %s. Due to: %s", p.ConfigPath, err.Error())}
 		return
 	}
 
@@ -366,28 +464,31 @@ func (p fileConfigurationProvider) readAndParseConfigFile() (info *configFileInf
 	return p.FileInfo, err
 }
 
-func presentOrError(value string, expectedConf, presentConf byte, confMissing string) (string, error) {
+func presentOrError(value string, expectedConf, presentConf rune, confMissing string) (string, error) {
 	if presentConf&expectedConf == expectedConf {
 		return value, nil
 	}
-	return "", errors.New(confMissing + " configuration is missing from file")
+	return "", fileConfigurationProviderError{err: errors.New(confMissing + " configuration is missing from file")}
 }
 
 func (p fileConfigurationProvider) TenancyOCID() (value string, err error) {
 	info, err := p.readAndParseConfigFile()
 	if err != nil {
-		err = fmt.Errorf("can not read tenancy configuration due to: %s", err.Error())
+		err = fileConfigurationProviderError{err: fmt.Errorf("can not read tenancy configuration due to: %s", err.Error())}
 		return
 	}
 
 	value, err = presentOrError(info.TenancyOcid, hasTenancy, info.PresentConfiguration, "tenancy")
+	if err == nil && value == "" {
+		err = fileConfigurationProviderError{err: fmt.Errorf("tenancy OCID can not be empty when reading from config file")}
+	}
 	return
 }
 
 func (p fileConfigurationProvider) UserOCID() (value string, err error) {
 	info, err := p.readAndParseConfigFile()
 	if err != nil {
-		err = fmt.Errorf("can not read tenancy configuration due to: %s", err.Error())
+		err = fileConfigurationProviderError{err: fmt.Errorf("can not read tenancy configuration due to: %s", err.Error())}
 		return
 	}
 
@@ -404,33 +505,55 @@ func (p fileConfigurationProvider) UserOCID() (value string, err error) {
 func (p fileConfigurationProvider) KeyFingerprint() (value string, err error) {
 	info, err := p.readAndParseConfigFile()
 	if err != nil {
-		err = fmt.Errorf("can not read tenancy configuration due to: %s", err.Error())
+		err = fileConfigurationProviderError{err: fmt.Errorf("can not read tenancy configuration due to: %s", err.Error())}
 		return
 	}
 	value, err = presentOrError(info.Fingerprint, hasFingerprint, info.PresentConfiguration, "fingerprint")
+	if err == nil && value == "" {
+		return "", fmt.Errorf("fingerprint can not be empty when reading from config file")
+	}
 	return
 }
 
 func (p fileConfigurationProvider) KeyID() (keyID string, err error) {
+	tenancy, err := p.TenancyOCID()
+	if err != nil {
+		return
+	}
+
+	fingerprint, err := p.KeyFingerprint()
+	if err != nil {
+		return
+	}
+
 	info, err := p.readAndParseConfigFile()
 	if err != nil {
-		err = fmt.Errorf("can not read tenancy configuration due to: %s", err.Error())
+		err = fileConfigurationProviderError{err: fmt.Errorf("can not read tenancy configuration due to: %s", err.Error())}
 		return
 	}
 	if info.PresentConfiguration&hasUser == hasUser {
-		return fmt.Sprintf("%s/%s/%s", info.TenancyOcid, info.UserOcid, info.Fingerprint), nil
+		if info.UserOcid == "" {
+			err = fileConfigurationProviderError{err: fmt.Errorf("user cannot be empty in the config file")}
+			return
+		}
+		return fmt.Sprintf("%s/%s/%s", tenancy, info.UserOcid, fingerprint), nil
 	}
-	if filePath, err := presentOrError(info.SecurityTokenFilePath, hasSecurityTokenFile, info.PresentConfiguration, "securityTokenFilePath"); err == nil {
-		return getSecurityToken(filePath)
+	filePath, pathErr := presentOrError(info.SecurityTokenFilePath, hasSecurityTokenFile, info.PresentConfiguration, "securityTokenFilePath")
+	if pathErr == nil {
+		rawString, err := getTokenContent(filePath)
+		if err != nil {
+			return "", fileConfigurationProviderError{err: err}
+		}
+		return "ST$" + rawString, nil
 	}
-	err = fmt.Errorf("can not read SecurityTokenFilePath from configuration file due to: %s", err.Error())
+	err = fileConfigurationProviderError{err: fmt.Errorf("can not read SecurityTokenFilePath from configuration file due to: %s", pathErr.Error())}
 	return
 }
 
 func (p fileConfigurationProvider) PrivateRSAKey() (key *rsa.PrivateKey, err error) {
 	info, err := p.readAndParseConfigFile()
 	if err != nil {
-		err = fmt.Errorf("can not read tenancy configuration due to: %s", err.Error())
+		err = fileConfigurationProviderError{err: fmt.Errorf("can not read tenancy configuration due to: %s", err.Error())}
 		return
 	}
 
@@ -440,9 +563,9 @@ func (p fileConfigurationProvider) PrivateRSAKey() (key *rsa.PrivateKey, err err
 	}
 
 	expandedPath := expandPath(filePath)
-	pemFileContent, err := ioutil.ReadFile(expandedPath)
+	pemFileContent, err := readFileFromCache(expandedPath)
 	if err != nil {
-		err = fmt.Errorf("can not read PrivateKey  from configuration file due to: %s", err.Error())
+		err = fileConfigurationProviderError{err: fmt.Errorf("can not read PrivateKey  from configuration file due to: %s", err.Error())}
 		return
 	}
 
@@ -459,7 +582,7 @@ func (p fileConfigurationProvider) PrivateRSAKey() (key *rsa.PrivateKey, err err
 func (p fileConfigurationProvider) Region() (value string, err error) {
 	info, err := p.readAndParseConfigFile()
 	if err != nil {
-		err = fmt.Errorf("can not read region configuration due to: %s", err.Error())
+		err = fileConfigurationProviderError{err: fmt.Errorf("can not read region configuration due to: %s", err.Error())}
 		return
 	}
 
@@ -467,7 +590,7 @@ func (p fileConfigurationProvider) Region() (value string, err error) {
 	if err != nil {
 		val, error := getRegionFromEnvVar()
 		if error != nil {
-			err = fmt.Errorf("region configuration is missing from file, nor for OCI_REGION env var")
+			err = fileConfigurationProviderError{err: fmt.Errorf("region configuration is missing from file, nor for OCI_REGION env var")}
 			return
 		}
 		value = val
@@ -476,14 +599,39 @@ func (p fileConfigurationProvider) Region() (value string, err error) {
 	return canStringBeRegion(value)
 }
 
-func getSecurityToken(filePath string) (string, error) {
-	expandedPath := expandPath(filePath)
-	tokenFileContent, err := ioutil.ReadFile(expandedPath)
+func (p fileConfigurationProvider) AuthType() (AuthConfig, error) {
+	info, err := p.readAndParseConfigFile()
 	if err != nil {
-		err = fmt.Errorf("can not read PrivateKey  from configuration file due to: %s", err.Error())
+		err = fmt.Errorf("can not read tenancy configuration due to: %s", err.Error())
+		return AuthConfig{UnknownAuthenticationType, true, nil}, err
+	}
+	val, _ := presentOrError(info.AuthenticationType, hasAuthenticationType, info.PresentConfiguration, "authentication_type")
+
+	if val == "instance_principal" {
+		if filePath, err := presentOrError(info.DelegationTokenFilePath, hasDelegationTokenFile, info.PresentConfiguration, "delegationTokenFilePath"); err == nil {
+			if delegationToken, err := getTokenContent(filePath); err == nil && delegationToken != "" {
+				Debugf("delegation token content is %s, and error is %s ", delegationToken, err)
+				return AuthConfig{InstancePrincipalDelegationToken, true, &delegationToken}, nil
+			}
+			return AuthConfig{UnknownAuthenticationType, true, nil}, err
+
+		}
+		// normal instance principle
+		return AuthConfig{InstancePrincipal, true, nil}, nil
+	}
+
+	// by default, if no "authentication_type" is provided, just treated as user principle type, and will not return error
+	return AuthConfig{UserPrincipal, true, nil}, nil
+}
+
+func getTokenContent(filePath string) (string, error) {
+	expandedPath := expandPath(filePath)
+	tokenFileContent, err := readFile(expandedPath)
+	if err != nil {
+		err = fileConfigurationProviderError{err: fmt.Errorf("can not read token content from configuration file due to: %s", err.Error())}
 		return "", err
 	}
-	return fmt.Sprintf("ST$%s", tokenFileContent), nil
+	return string(tokenFileContent), nil
 }
 
 // A configuration provider that look for information in  multiple configuration providers
@@ -513,6 +661,7 @@ func (c composingConfigurationProvider) TenancyOCID() (string, error) {
 		if err == nil {
 			return val, nil
 		}
+		Debugf("did not find a proper configuration for tenancy, err: %v", err)
 	}
 	return "", fmt.Errorf("did not find a proper configuration for tenancy")
 }
@@ -523,6 +672,7 @@ func (c composingConfigurationProvider) UserOCID() (string, error) {
 		if err == nil {
 			return val, nil
 		}
+		Debugf("did not find a proper configuration for keyFingerprint, err: %v", err)
 	}
 	return "", fmt.Errorf("did not find a proper configuration for user")
 }
@@ -569,10 +719,106 @@ func (c composingConfigurationProvider) PrivateRSAKey() (*rsa.PrivateKey, error)
 	return nil, fmt.Errorf("did not find a proper configuration for private key")
 }
 
+func (c composingConfigurationProvider) AuthType() (AuthConfig, error) {
+	// only check the first default fileConfigProvider
+	authConfig, err := c.Providers[0].AuthType()
+	if err == nil && authConfig.AuthType != UnknownAuthenticationType {
+		return authConfig, nil
+	}
+	return AuthConfig{UnknownAuthenticationType, false, nil}, fmt.Errorf("did not find a proper configuration for auth type")
+}
+
 func getRegionFromEnvVar() (string, error) {
 	regionEnvVar := "OCI_REGION"
 	if region, existed := os.LookupEnv(regionEnvVar); existed {
 		return region, nil
 	}
 	return "", fmt.Errorf("did not find OCI_REGION env var")
+}
+
+type sessionTokenConfigurationProvider struct {
+	fileConfigurationProvider
+}
+
+func (p sessionTokenConfigurationProvider) UserOCID() (value string, err error) {
+	info, err := p.readAndParseConfigFile()
+	if err != nil {
+		err = fileConfigurationProviderError{err: fmt.Errorf("can not read the configuration due to: %s", err.Error())}
+		return
+	}
+	// In case of session token-based authentication, userOCID will not be present
+	// need to check if session token path is provided in the configuration
+	if _, stErr := presentOrError(info.SecurityTokenFilePath, hasSecurityTokenFile, info.PresentConfiguration,
+		"securityTokenPath"); stErr == nil {
+		err = nil
+	}
+	return
+}
+
+func (p sessionTokenConfigurationProvider) KeyID() (keyID string, err error) {
+	_, err = p.TenancyOCID()
+	if err != nil {
+		return
+	}
+
+	_, err = p.KeyFingerprint()
+	if err != nil {
+		return
+	}
+
+	info, err := p.readAndParseConfigFile()
+	if err != nil {
+		err = fileConfigurationProviderError{err: fmt.Errorf("can not read SessionTokenFilePath configuration due to: %s", err.Error())}
+		return
+	}
+
+	filePath, pathErr := presentOrError(info.SecurityTokenFilePath, hasSecurityTokenFile, info.PresentConfiguration, "securityTokenFilePath")
+	if pathErr == nil {
+		rawString, err := getTokenContent(filePath)
+		if err != nil {
+			return "", fileConfigurationProviderError{err: err}
+		}
+		return "ST$" + rawString, nil
+	}
+	err = fileConfigurationProviderError{err: fmt.Errorf("can not read SessionTokenFilePath from configuration file due to: %s", pathErr.Error())}
+	return
+}
+
+// ConfigurationProviderForSessionToken creates a session token configuration provider from a configuration file
+// by reading the "DEFAULT" profile
+func ConfigurationProviderForSessionToken(configFilePath, privateKeyPassword string) (ConfigurationProvider, error) {
+	if configFilePath == "" {
+		return nil, fileConfigurationProviderError{err: fmt.Errorf("config file path can not be empty")}
+	}
+
+	return sessionTokenConfigurationProvider{
+		fileConfigurationProvider{
+			ConfigPath:         configFilePath,
+			PrivateKeyPassword: privateKeyPassword,
+			Profile:            "DEFAULT",
+			configMux:          sync.Mutex{}}}, nil
+}
+
+// ConfigurationProviderForSessionTokenWithProfile creates a session token configuration provider from a configuration file
+// by reading the given profile
+func ConfigurationProviderForSessionTokenWithProfile(configFilePath, profile, privateKeyPassword string) (ConfigurationProvider, error) {
+	if configFilePath == "" {
+		return nil, fileConfigurationProviderError{err: fmt.Errorf("config file path can not be empty")}
+	}
+
+	return sessionTokenConfigurationProvider{
+		fileConfigurationProvider{
+			ConfigPath:         configFilePath,
+			PrivateKeyPassword: privateKeyPassword,
+			Profile:            profile,
+			configMux:          sync.Mutex{}}}, nil
+}
+
+func (p sessionTokenConfigurationProvider) Refreshable() bool {
+	return true
+}
+
+// RefreshableConfigurationProvider the interface to identity if the config provider is refreshable
+type RefreshableConfigurationProvider interface {
+	Refreshable() bool
 }

@@ -3,7 +3,6 @@ package linodego
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"time"
 
 	"github.com/linode/linodego/internal/parseabletime"
@@ -21,19 +20,21 @@ const (
 
 // A Firewall is a set of networking rules (iptables) applied to Devices with which it is associated
 type Firewall struct {
-	ID      int             `json:"id"`
-	Label   string          `json:"label"`
-	Status  FirewallStatus  `json:"status"`
-	Tags    []string        `json:"tags,omitempty"`
-	Rules   FirewallRuleSet `json:"rules"`
-	Created *time.Time      `json:"-"`
-	Updated *time.Time      `json:"-"`
+	ID       int                    `json:"id"`
+	Label    string                 `json:"label"`
+	Status   FirewallStatus         `json:"status"`
+	Tags     []string               `json:"tags"`
+	Rules    FirewallRuleSet        `json:"rules"`
+	Entities []FirewallDeviceEntity `json:"entities"`
+	Created  *time.Time             `json:"-"`
+	Updated  *time.Time             `json:"-"`
 }
 
 // DevicesCreationOptions fields are used when adding devices during the Firewall creation process.
 type DevicesCreationOptions struct {
-	Linodes       []int `json:"linodes,omitempty"`
-	NodeBalancers []int `json:"nodebalancers,omitempty"`
+	Linodes          []int `json:"linodes,omitempty"`
+	NodeBalancers    []int `json:"nodebalancers,omitempty"`
+	LinodeInterfaces []int `json:"linode_interfaces,omitempty"`
 }
 
 // FirewallCreateOptions fields are those accepted by CreateFirewall
@@ -41,7 +42,7 @@ type FirewallCreateOptions struct {
 	Label   string                 `json:"label,omitempty"`
 	Rules   FirewallRuleSet        `json:"rules"`
 	Tags    []string               `json:"tags,omitempty"`
-	Devices DevicesCreationOptions `json:"devices,omitempty"`
+	Devices DevicesCreationOptions `json:"devices,omitzero"`
 }
 
 // FirewallUpdateOptions is an options struct used when Updating a Firewall
@@ -49,6 +50,31 @@ type FirewallUpdateOptions struct {
 	Label  string         `json:"label,omitempty"`
 	Status FirewallStatus `json:"status,omitempty"`
 	Tags   *[]string      `json:"tags,omitempty"`
+}
+
+// FirewallSettings represents the default firewalls for Linodes,
+// Linode VPC and public interfaces, and NodeBalancers.
+type FirewallSettings struct {
+	DefaultFirewallIDs DefaultFirewallIDs `json:"default_firewall_ids"`
+}
+
+type DefaultFirewallIDs struct {
+	Linode          *int `json:"linode"`
+	NodeBalancer    *int `json:"nodebalancer"`
+	PublicInterface *int `json:"public_interface"`
+	VPCInterface    *int `json:"vpc_interface"`
+}
+
+// FirewallSettingsUpdateOptions is an options struct used when Updating FirewallSettings
+type FirewallSettingsUpdateOptions struct {
+	DefaultFirewallIDs *DefaultFirewallIDsOptions `json:"default_firewall_ids,omitempty"`
+}
+
+type DefaultFirewallIDsOptions struct {
+	Linode          **int `json:"linode,omitempty"`
+	NodeBalancer    **int `json:"nodebalancer,omitempty"`
+	PublicInterface **int `json:"public_interface,omitempty"`
+	VPCInterface    **int `json:"vpc_interface,omitempty"`
 }
 
 // GetUpdateOptions converts a Firewall to FirewallUpdateOptions for use in Client.UpdateFirewall.
@@ -66,6 +92,7 @@ func (f *Firewall) UnmarshalJSON(b []byte) error {
 
 	p := struct {
 		*Mask
+
 		Created *parseabletime.ParseableTime `json:"created"`
 		Updated *parseabletime.ParseableTime `json:"updated"`
 	}{
@@ -78,117 +105,44 @@ func (f *Firewall) UnmarshalJSON(b []byte) error {
 
 	f.Created = (*time.Time)(p.Created)
 	f.Updated = (*time.Time)(p.Updated)
+
 	return nil
-}
-
-// FirewallsPagedResponse represents a Linode API response for listing of Cloud Firewalls
-type FirewallsPagedResponse struct {
-	*PageOptions
-	Data []Firewall `json:"data"`
-}
-
-func (FirewallsPagedResponse) endpoint(c *Client) string {
-	endpoint, err := c.Firewalls.Endpoint()
-	if err != nil {
-		panic(err)
-	}
-	return endpoint
-}
-
-func (resp *FirewallsPagedResponse) appendData(r *FirewallsPagedResponse) {
-	resp.Data = append(resp.Data, r.Data...)
 }
 
 // ListFirewalls returns a paginated list of Cloud Firewalls
 func (c *Client) ListFirewalls(ctx context.Context, opts *ListOptions) ([]Firewall, error) {
-	response := FirewallsPagedResponse{}
-
-	err := c.listHelper(ctx, &response, opts)
-	if err != nil {
-		return nil, err
-	}
-
-	return response.Data, nil
+	return getPaginatedResults[Firewall](ctx, c, "networking/firewalls", opts)
 }
 
 // CreateFirewall creates a single Firewall with at least one set of inbound or outbound rules
-func (c *Client) CreateFirewall(ctx context.Context, createOpts FirewallCreateOptions) (*Firewall, error) {
-	var body string
-	e, err := c.Firewalls.Endpoint()
-	if err != nil {
-		return nil, err
-	}
-
-	req := c.R(ctx).SetResult(&Firewall{})
-
-	if bodyData, err := json.Marshal(createOpts); err == nil {
-		body = string(bodyData)
-	} else {
-		return nil, NewError(err)
-	}
-
-	r, err := coupleAPIErrors(req.
-		SetBody(body).
-		Post(e))
-	if err != nil {
-		return nil, err
-	}
-	return r.Result().(*Firewall), nil
+func (c *Client) CreateFirewall(ctx context.Context, opts FirewallCreateOptions) (*Firewall, error) {
+	return doPOSTRequest[Firewall](ctx, c, "networking/firewalls", opts)
 }
 
 // GetFirewall gets a single Firewall with the provided ID
-func (c *Client) GetFirewall(ctx context.Context, id int) (*Firewall, error) {
-	e, err := c.Firewalls.Endpoint()
-	if err != nil {
-		return nil, err
-	}
-
-	req := c.R(ctx)
-
-	e = fmt.Sprintf("%s/%d", e, id)
-	r, err := coupleAPIErrors(req.SetResult(&Firewall{}).Get(e))
-	if err != nil {
-		return nil, err
-	}
-
-	return r.Result().(*Firewall), nil
+func (c *Client) GetFirewall(ctx context.Context, firewallID int) (*Firewall, error) {
+	e := formatAPIPath("networking/firewalls/%d", firewallID)
+	return doGETRequest[Firewall](ctx, c, e)
 }
 
 // UpdateFirewall updates a Firewall with the given ID
-func (c *Client) UpdateFirewall(ctx context.Context, id int, updateOpts FirewallUpdateOptions) (*Firewall, error) {
-	e, err := c.Firewalls.Endpoint()
-	if err != nil {
-		return nil, err
-	}
-
-	req := c.R(ctx).SetResult(&Firewall{})
-
-	bodyData, err := json.Marshal(updateOpts)
-	if err != nil {
-		return nil, NewError(err)
-	}
-
-	body := string(bodyData)
-
-	e = fmt.Sprintf("%s/%d", e, id)
-	r, err := coupleAPIErrors(req.SetBody(body).Put(e))
-	if err != nil {
-		return nil, err
-	}
-
-	return r.Result().(*Firewall), nil
+func (c *Client) UpdateFirewall(ctx context.Context, firewallID int, opts FirewallUpdateOptions) (*Firewall, error) {
+	e := formatAPIPath("networking/firewalls/%d", firewallID)
+	return doPUTRequest[Firewall](ctx, c, e, opts)
 }
 
 // DeleteFirewall deletes a single Firewall with the provided ID
-func (c *Client) DeleteFirewall(ctx context.Context, id int) error {
-	e, err := c.Firewalls.Endpoint()
-	if err != nil {
-		return err
-	}
+func (c *Client) DeleteFirewall(ctx context.Context, firewallID int) error {
+	e := formatAPIPath("networking/firewalls/%d", firewallID)
+	return doDELETERequest(ctx, c, e)
+}
 
-	req := c.R(ctx)
+// GetFirewallSettings returns default firewalls for Linodes, Linode VPC and public interfaces, and NodeBalancers.
+func (c *Client) GetFirewallSettings(ctx context.Context) (*FirewallSettings, error) {
+	return doGETRequest[FirewallSettings](ctx, c, "networking/firewalls/settings")
+}
 
-	e = fmt.Sprintf("%s/%d", e, id)
-	_, err = coupleAPIErrors(req.Delete(e))
-	return err
+// UpdateFirewallSettings updates the default firewalls for Linodes, Linode VPC and public interfaces, and NodeBalancers.
+func (c *Client) UpdateFirewallSettings(ctx context.Context, opts FirewallSettingsUpdateOptions) (*FirewallSettings, error) {
+	return doPUTRequest[FirewallSettings](ctx, c, "networking/firewalls/settings", opts)
 }

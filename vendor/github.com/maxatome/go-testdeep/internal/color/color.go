@@ -7,12 +7,12 @@
 package color
 
 import (
-	"bytes"
 	"fmt"
 	"os"
-	"reflect"
 	"strings"
 	"sync"
+
+	"github.com/maxatome/go-testdeep/internal/util"
 )
 
 const (
@@ -86,18 +86,28 @@ func Init() {
 func SaveState(on ...bool) func() {
 	colorState, set := os.LookupEnv(EnvColor)
 	if len(on) == 0 || !on[0] {
-		os.Setenv(EnvColor, "off") // nolint: errcheck
+		os.Setenv(EnvColor, "off") //nolint: errcheck
 	} else {
-		os.Setenv(EnvColor, "on") // nolint: errcheck
+		os.Setenv(EnvColor, "on") //nolint: errcheck
 	}
 	initOnce = sync.Once{}
 	return func() {
 		if set {
-			os.Setenv(EnvColor, colorState) // nolint: errcheck
+			os.Setenv(EnvColor, colorState) //nolint: errcheck
 		} else {
-			os.Unsetenv(EnvColor) // nolint: errcheck
+			os.Unsetenv(EnvColor) //nolint: errcheck
 		}
 		initOnce = sync.Once{}
+	}
+}
+
+// On returns true if coloring feature is enabled.
+func On() bool {
+	switch os.Getenv(EnvColor) {
+	case "on", "":
+		return true
+	default: // "off" or any other value
+		return false
 	}
 }
 
@@ -120,15 +130,12 @@ var colors = map[string]byte{
 // If coloring is disabled, returns "", "", "".
 func FromEnv(env, defaultColor string) (string, string, string) {
 	var color string
-	switch os.Getenv(EnvColor) {
-	case "on", "":
+	if On() {
 		if curColor := os.Getenv(env); curColor != "" {
 			color = curColor
 		} else {
 			color = defaultColor
 		}
-	default: // "off" or any other value
-		color = ""
 	}
 
 	if color == "" {
@@ -182,13 +189,13 @@ func FromEnv(env, defaultColor string) (string, string, string) {
 }
 
 // AppendTestNameOn enables test name color in b.
-func AppendTestNameOn(b *bytes.Buffer) {
+func AppendTestNameOn(b *strings.Builder) {
 	Init()
 	b.WriteString(TestNameOn)
 }
 
 // AppendTestNameOff disables test name color in b.
-func AppendTestNameOff(b *bytes.Buffer) {
+func AppendTestNameOff(b *strings.Builder) {
 	Init()
 	b.WriteString(TestNameOff)
 }
@@ -206,47 +213,17 @@ func Bad(s string, args ...any) string {
 }
 
 // BadUsage returns a string surrounded by BAD color to notice the
-// user he passes a bad parameter to a function. Typically used in a
+// user she/he passes a bad parameter to a function. Typically used in a
 // panic().
 func BadUsage(usage string, param any, pos int, kind bool) string {
-	Init()
-
-	var b bytes.Buffer
-	fmt.Fprintf(&b, "%susage: %s, but received ", BadOnBold, usage)
-
-	if param == nil {
-		b.WriteString("nil")
-	} else {
-		t := reflect.TypeOf(param)
-		if kind && t.String() != t.Kind().String() {
-			fmt.Fprintf(&b, "%s (%s)", t, t.Kind())
-		} else {
-			b.WriteString(t.String())
-		}
-	}
-
-	b.WriteString(" as ")
-	switch pos {
-	case 1:
-		b.WriteString("1st")
-	case 2:
-		b.WriteString("2nd")
-	case 3:
-		b.WriteString("3rd")
-	default:
-		fmt.Fprintf(&b, "%dth", pos)
-	}
-	b.WriteString(" parameter")
-	b.WriteString(BadOff)
-	return b.String()
+	return Bad("usage: %s, %s", usage, util.BadParam(param, pos, kind))
 }
 
 // TooManyParams returns a string surrounded by BAD color to notice
-// the user he called a variadic function with too many
+// the user she/he called a variadic function with too many
 // parameters. Typically used in a panic().
 func TooManyParams(usage string) string {
-	Init()
-	return BadOnBold + "usage: " + usage + ", too many parameters" + BadOff
+	return Bad("usage: " + usage + ", too many parameters")
 }
 
 // UnBad returns s with bad color prefix & suffix removed.

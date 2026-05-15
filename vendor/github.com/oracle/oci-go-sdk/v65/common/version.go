@@ -11,9 +11,9 @@ import (
 )
 
 const (
-	major = "24"
-	minor = "3"
-	patch = "0"
+	major = "65"
+	minor = "114"
+	patch = "1"
 	tag   = ""
 )
 

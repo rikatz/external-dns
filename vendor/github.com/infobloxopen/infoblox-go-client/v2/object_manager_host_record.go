@@ -21,7 +21,8 @@ func (objMgr *ObjectManager) CreateHostRecord(
 	ttl uint32,
 	comment string,
 	eas EA,
-	aliases []string) (*HostRecord, error) {
+	aliases []string,
+	disable bool) (*HostRecord, error) {
 
 	if ipv4Addr == "" && ipv4cidr != "" {
 		if netview == "" {
@@ -56,7 +57,7 @@ func (objMgr *ObjectManager) CreateHostRecord(
 	}
 	recordHost = NewHostRecord(
 		netview, recordName, "", "", recordHostIpv4AddrSlice, recordHostIpv6AddrSlice,
-		eas, enabledns, dnsview, "", "", useTtl, ttl, comment, aliases)
+		eas, enabledns, dnsview, "", "", useTtl, ttl, comment, aliases, disable)
 	ref, err := objMgr.connector.CreateObject(recordHost)
 	if err != nil {
 		return nil, err
@@ -83,9 +84,12 @@ func (objMgr *ObjectManager) SearchHostRecordByAltId(
 	}
 
 	recordHost := NewEmptyHostRecord()
+	recordHost.SetReturnFields(append(recordHost.ReturnFields(), "disable"))
 	if ref != "" {
 		if err := objMgr.connector.GetObject(recordHost, ref, NewQueryParams(false, nil), &recordHost); err != nil {
-			return nil, err
+			if _, ok := err.(*NotFoundError); !ok {
+				return nil, err
+			}
 		}
 	}
 	if recordHost.Ref != "" {
@@ -144,7 +148,7 @@ func (objMgr *ObjectManager) GetHostRecord(netview string, dnsview string, recor
 func (objMgr *ObjectManager) GetIpAddressFromHostRecord(host HostRecord) (string, error) {
 	err := objMgr.connector.GetObject(
 		&host, host.Ref, NewQueryParams(false, nil), &host)
-	return host.Ipv4Addrs[0].Ipv4Addr, err
+	return *host.Ipv4Addrs[0].Ipv4Addr, err
 }
 
 func (objMgr *ObjectManager) UpdateHostRecord(
@@ -153,6 +157,7 @@ func (objMgr *ObjectManager) UpdateHostRecord(
 	enableDhcp bool,
 	name string,
 	netView string,
+	dnsView string,
 	ipv4cidr string,
 	ipv6cidr string,
 	ipv4Addr string,
@@ -163,7 +168,7 @@ func (objMgr *ObjectManager) UpdateHostRecord(
 	ttl uint32,
 	comment string,
 	eas EA,
-	aliases []string) (*HostRecord, error) {
+	aliases []string, disable bool) (*HostRecord, error) {
 
 	recordHostIpv4AddrSlice := []HostRecordIpv4Addr{}
 	recordHostIpv6AddrSlice := []HostRecordIpv6Addr{}
@@ -235,9 +240,12 @@ func (objMgr *ObjectManager) UpdateHostRecord(
 		recordHostIpAddr := NewHostRecordIpv6Addr(ipv6Addr, duid, enableDhcpv6, "")
 		recordHostIpv6AddrSlice = []HostRecordIpv6Addr{*recordHostIpAddr}
 	}
+	if !enabledns {
+		dnsView = ""
+	}
 	updateHostRecord := NewHostRecord(
 		"", name, "", "", recordHostIpv4AddrSlice, recordHostIpv6AddrSlice,
-		eas, enabledns, "", "", hostRref, useTtl, ttl, comment, aliases)
+		eas, enabledns, dnsView, "", hostRref, useTtl, ttl, comment, aliases, disable)
 	ref, err := objMgr.connector.UpdateObject(updateHostRecord, hostRref)
 	if err != nil {
 		return nil, err

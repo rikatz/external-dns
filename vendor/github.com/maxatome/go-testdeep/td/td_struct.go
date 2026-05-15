@@ -147,11 +147,11 @@ func canonStructField(name string) string {
 
 	// Overwrite a field
 	if strings.HasPrefix(name, ">") {
-		new := strings.TrimSpace(name[1:])
-		if 1+len(new) == len(name) {
+		nn := strings.TrimSpace(name[1:])
+		if 1+len(nn) == len(name) {
 			return name // already canonicalized
 		}
-		return ">" + new
+		return ">" + nn
 	}
 
 	// Matcher
@@ -200,12 +200,10 @@ func mergeStructFields(sfs ...StructFields) StructFields {
 	}
 }
 
-func newStruct(model any, strict bool) (*tdStruct, reflect.Value) {
-	vmodel := reflect.ValueOf(model)
-
+func newStruct(base base, vmodel reflect.Value) (*tdStruct, reflect.Value) {
 	st := tdStruct{
 		tdExpectedType: tdExpectedType{
-			base: newBase(5),
+			base: base,
 		},
 	}
 
@@ -231,13 +229,24 @@ func newStruct(model any, strict bool) (*tdStruct, reflect.Value) {
 	}
 
 	st.err = ctxerr.OpBadUsage(st.location.Func,
-		"(STRUCT|&STRUCT, EXPECTED_FIELDS)",
-		model, 1, true)
+		"(STRUCT|&STRUCT|nil, EXPECTED_FIELDS)",
+		vmodel.Interface(), 1, true)
 	return &st, reflect.Value{}
 }
 
-func anyStruct(model any, expectedFields StructFields, strict bool) *tdStruct {
-	st, vmodel := newStruct(model, strict)
+// structTypeString returns stringified t. It is the caller
+// responsibility to check t is a struct type.
+//   - struct{}   → "struct {}"
+//   - pkg.MyType → "struct pkg.MyType"
+func structTypeString(t reflect.Type) string {
+	if t.Name() == "" {
+		return t.String()
+	}
+	return "struct " + t.String()
+}
+
+func anyStruct(base base, model reflect.Value, expectedFields StructFields, strict bool) *tdStruct {
+	st, vmodel := newStruct(base, model)
 	if st.err != nil {
 		return st
 	}
@@ -252,9 +261,6 @@ func anyStruct(model any, expectedFields StructFields, strict bool) *tdStruct {
 		field, found := stType.FieldByName(fieldName)
 		if found {
 			st.addExpectedValue(field, expectedValue, "")
-			if st.err != nil {
-				return st
-			}
 			checkedFields[fieldName] = false
 			continue
 		}
@@ -265,16 +271,12 @@ func anyStruct(model any, expectedFields StructFields, strict bool) *tdStruct {
 			field, found = stType.FieldByName(name)
 			if !found {
 				st.err = ctxerr.OpBad(st.location.Func,
-					"struct %s has no field %q (from %q)", stType, name, fieldName)
+					"%s has no field %q (from %q)", structTypeString(stType), name, fieldName)
 				return st
 			}
 			st.addExpectedValue(
 				field, expectedValue,
-				fmt.Sprintf(" (from %q)", fieldName),
-			)
-			if st.err != nil {
-				return st
-			}
+				fmt.Sprintf(" (from %q)", fieldName))
 			checkedFields[name] = true
 			continue
 		}
@@ -284,7 +286,7 @@ func anyStruct(model any, expectedFields StructFields, strict bool) *tdStruct {
 		if err != nil {
 			if err == errNotAMatcher {
 				st.err = ctxerr.OpBad(st.location.Func,
-					"struct %s has no field %q", stType, fieldName)
+					"%s has no field %q", structTypeString(stType), fieldName)
 			} else {
 				st.err = ctxerr.OpBad(st.location.Func, err.Error())
 			}
@@ -319,7 +321,7 @@ func anyStruct(model any, expectedFields StructFields, strict bool) *tdStruct {
 			fieldIf, ok := dark.GetInterface(vfield, true)
 			if !ok {
 				// Probably in an environment where "unsafe" package is forbidden… :(
-				fmt.Fprintf(os.Stderr, // nolint: errcheck
+				fmt.Fprintf(os.Stderr, //nolint: errcheck
 					"%s(): field %s is unexported and cannot be overridden, skip it from model.\n",
 					st.location.Func,
 					fieldName)
@@ -368,11 +370,7 @@ func anyStruct(model any, expectedFields StructFields, strict bool) *tdStruct {
 				if ok == m.ok {
 					st.addExpectedValue(
 						field, m.expected,
-						fmt.Sprintf(" (from pattern %#q)", m.name),
-					)
-					if st.err != nil {
-						return st
-					}
+						fmt.Sprintf(" (from pattern %#q)", m.name))
 					checkedFields[fieldName] = true
 				}
 			}
@@ -412,29 +410,18 @@ func (s *tdStruct) addExpectedValue(field reflect.StructField, expectedValue any
 		case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map,
 			reflect.Ptr, reflect.Slice:
 			vexpectedValue = reflect.Zero(field.Type) // change to a typed nil
-		default:
-			s.err = ctxerr.OpBad(s.location.Func,
-				"expected value of field %s%s cannot be nil as it is a %s",
-				field.Name, ctxInfo, field.Type)
-			return
+			// default:
+			//   Don't raise an error if field cannot be nil as a smuggle hook can
+			//   change it at fly during the comparison
 		}
 	} else {
 		vexpectedValue = reflect.ValueOf(expectedValue)
-		if _, ok := expectedValue.(TestDeep); !ok {
-			if !vexpectedValue.Type().AssignableTo(field.Type) {
-				s.err = ctxerr.OpBad(s.location.Func,
-					"type %s of field expected value %s%s differs from struct one (%s)",
-					vexpectedValue.Type(),
-					field.Name,
-					ctxInfo,
-					field.Type)
-				return
-			}
-		}
+		// Don't check vexpectedValue type against field one as a
+		// smuggle hook can change it at fly during the comparison
 	}
 
 	s.expectedFields = append(s.expectedFields, fieldInfo{
-		name:       field.Name,
+		name:       field.Name + ctxInfo,
 		expected:   vexpectedValue,
 		index:      field.Index,
 		unexported: field.PkgPath != "",
@@ -450,7 +437,10 @@ func (s *tdStruct) addExpectedValue(field reflect.StructField, expectedValue any
 // values of expectedFields. See [SStruct] to compares against zero
 // fields without specifying them in expectedFields.
 //
-// model must be the same type as compared data.
+// model must be the same type as compared data. If the expected type
+// is anonymous or private, model can be nil. In this case it is
+// considered lazy and determined each time the operator is involved
+// in a match, see below.
 //
 // expectedFields can be omitted, if no zero entries are expected
 // and no [TestDeep] operators are involved. If expectedFields
@@ -554,14 +544,33 @@ func (s *tdStruct) addExpectedValue(field reflect.StructField, expectedValue any
 //	  }),
 //	)
 //
+// If the expected type is private to the current package, it cannot
+// be passed as model. To overcome this limitation, model can be nil,
+// it is then considered as lazy. This way, the model is automatically
+// set during each match to the same type (still requiring struct or
+// struct pointer) of the compared data. Similarly, testing an
+// anonymous struct can be boring as all fields have to be re-declared
+// to define model. A nil model avoids that:
+//
+//	got := struct {
+//	  name string
+//	  age  int
+//	}{"Bob", 42}
+//	td.Cmp(t, got, td.Struct(nil, td.StructFields{"age": td.Between(40, 42)}))
+//
 // During a match, all expected fields must be found to
-// succeed. Non-expected fields are ignored.
+// succeed. Non-expected fields (and so zero model fields) are
+// ignored.
 //
 // TypeBehind method returns the [reflect.Type] of model.
 //
 // See also [SStruct].
 func Struct(model any, expectedFields ...StructFields) TestDeep {
-	return anyStruct(model, mergeStructFields(expectedFields...), false)
+	ef := mergeStructFields(expectedFields...)
+	if model == nil {
+		return newStructLazy(ef, false)
+	}
+	return anyStruct(newBase(3), reflect.ValueOf(model), ef, false)
 }
 
 // summary(SStruct): strictly compares the contents of a struct or a
@@ -574,7 +583,10 @@ func Struct(model any, expectedFields ...StructFields) TestDeep {
 // too even if they are omitted from expectedFields: that is the
 // difference with [Struct] operator.
 //
-// model must be the same type as compared data.
+// model must be the same type as compared data. If the expected type
+// is private or anonymous, model can be nil. In this case it is
+// considered lazy and determined each time the operator is involved
+// in a match, see below.
 //
 // expectedFields can be omitted, if no [TestDeep] operators are
 // involved. If expectedFields contains more than one item, all
@@ -680,6 +692,23 @@ func Struct(model any, expectedFields ...StructFields) TestDeep {
 //	  }),
 //	)
 //
+// If the expected type is private to the current package, it cannot
+// be passed as model. To overcome this limitation, model can be nil,
+// it is then considered as lazy. This way, the model is automatically
+// set during each match to the same type (still requiring struct or
+// struct pointer) of the compared data. Similarly, testing an
+// anonymous struct can be boring as all fields have to be re-declared
+// to define model. A nil model avoids that:
+//
+//	got := struct {
+//	  name string
+//	  age  int
+//	}{"Bob", 42}
+//	td.Cmp(t, got, td.SStruct(nil, td.StructFields{
+//	  "name": "Bob",
+//	  "age":  td.Between(40, 42),
+//	}))
+//
 // During a match, all expected and zero fields must be found to
 // succeed.
 //
@@ -687,7 +716,11 @@ func Struct(model any, expectedFields ...StructFields) TestDeep {
 //
 // See also [SStruct].
 func SStruct(model any, expectedFields ...StructFields) TestDeep {
-	return anyStruct(model, mergeStructFields(expectedFields...), true)
+	ef := mergeStructFields(expectedFields...)
+	if model == nil {
+		return newStructLazy(ef, false)
+	}
+	return anyStruct(newBase(3), reflect.ValueOf(model), ef, true)
 }
 
 func (s *tdStruct) Match(ctx ctxerr.Context, got reflect.Value) (err *ctxerr.Error) {
@@ -739,9 +772,16 @@ func (s *tdStruct) String() string {
 	} else {
 		buf.WriteString("{\n")
 
+		maxLen := 0
 		for _, fieldInfo := range s.expectedFields {
-			fmt.Fprintf(buf, "  %s: %s\n", // nolint: errcheck
-				fieldInfo.name, util.ToString(fieldInfo.expected))
+			if len(fieldInfo.name) > maxLen {
+				maxLen = len(fieldInfo.name)
+			}
+		}
+		maxLen++
+		for _, fieldInfo := range s.expectedFields {
+			fmt.Fprintf(buf, "  %-*s %s\n", //nolint: errcheck
+				maxLen, fieldInfo.name+":", util.ToString(fieldInfo.expected))
 		}
 
 		buf.WriteString("})")

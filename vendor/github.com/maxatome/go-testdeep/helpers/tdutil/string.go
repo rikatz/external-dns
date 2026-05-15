@@ -7,10 +7,9 @@
 package tdutil
 
 import (
-	"strings"
 	"unicode"
 
-	"github.com/davecgh/go-spew/spew"
+	"github.com/maxatome/go-testdeep/internal/spew"
 )
 
 // FormatString formats s to a printable string, trying to enclose it
@@ -51,5 +50,5 @@ func FormatString(s string) string {
 
 // SpewString uses [spew.Sdump] to format val.
 func SpewString(val any) string {
-	return strings.TrimRight(spew.Sdump(val), "\n")
+	return spew.Sdump(val)
 }

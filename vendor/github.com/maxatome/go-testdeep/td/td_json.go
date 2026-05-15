@@ -1,4 +1,4 @@
-// Copyright (c) 2019-2021, Maxime Soulé
+// Copyright (c) 2019-2023, Maxime Soulé
 // All rights reserved.
 //
 // This source code is licensed under the BSD-style license found in the
@@ -12,7 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/ioutil"
+	"os"
 	"reflect"
 	"strings"
 
@@ -22,6 +22,7 @@ import (
 	"github.com/maxatome/go-testdeep/internal/json"
 	"github.com/maxatome/go-testdeep/internal/location"
 	"github.com/maxatome/go-testdeep/internal/types"
+	"github.com/maxatome/go-testdeep/internal/util"
 )
 
 // forbiddenOpsInJSON contains operators forbidden inside JSON,
@@ -33,12 +34,15 @@ var forbiddenOpsInJSON = map[string]string{
 	"Catch":        "",
 	"Code":         "",
 	"Delay":        "",
+	"ErrorIs":      "",
 	"Isa":          "",
 	"JSON":         "literal JSON",
 	"Lax":          "",
+	"List":         "literal []",
 	"Map":          "literal {}",
 	"PPtr":         "",
 	"Ptr":          "",
+	"Recv":         "",
 	"SStruct":      "",
 	"Shallow":      "",
 	"Slice":        "literal []",
@@ -50,20 +54,6 @@ var forbiddenOpsInJSON = map[string]string{
 	"Struct":       "",
 	"Tag":          "",
 	"TruncTime":    "",
-}
-
-// jsonOpShortcuts contains operator that can be used as
-// $^OperatorName inside JSON, SubJSONOf or SuperJSONOf.
-var jsonOpShortcuts = map[string]func() TestDeep{
-	"Empty":    Empty,
-	"Ignore":   Ignore,
-	"NaN":      NaN,
-	"Nil":      Nil,
-	"NotEmpty": NotEmpty,
-	"NotNaN":   NotNaN,
-	"NotNil":   NotNil,
-	"NotZero":  NotZero,
-	"Zero":     Zero,
 }
 
 // tdJSONUnmarshaler handles the JSON unmarshaling of JSON, SubJSONOf
@@ -95,8 +85,8 @@ func (u tdJSONUnmarshaler) replaceLocation(tdOp TestDeep, posInJSON json.Positio
 	tdOp.replaceLocation(newPos)
 }
 
-// unmarshal unmarshals "expectedJSON" using placeholder parameters "params".
-func (u tdJSONUnmarshaler) unmarshal(expectedJSON interface{}, params []interface{}) (interface{}, *ctxerr.Error) {
+// unmarshal unmarshals expectedJSON using placeholder parameters params.
+func (u tdJSONUnmarshaler) unmarshal(expectedJSON any, params []any) (any, *ctxerr.Error) {
 	var (
 		err error
 		b   []byte
@@ -108,7 +98,7 @@ func (u tdJSONUnmarshaler) unmarshal(expectedJSON interface{}, params []interfac
 		// a JSON content)
 		if strings.HasSuffix(data, ".json") {
 			// It could be a file name, try to read from it
-			b, err = ioutil.ReadFile(data)
+			b, err = os.ReadFile(data)
 			if err != nil {
 				return nil, ctxerr.OpBad(u.Func, "JSON file %s cannot be read: %s", data, err)
 			}
@@ -119,29 +109,31 @@ func (u tdJSONUnmarshaler) unmarshal(expectedJSON interface{}, params []interfac
 	case []byte:
 		b = data
 
+	case ejson.RawMessage:
+		b = data
+
 	case io.Reader:
-		b, err = ioutil.ReadAll(data)
+		b, err = io.ReadAll(data)
 		if err != nil {
 			return nil, ctxerr.OpBad(u.Func, "JSON read error: %s", err)
 		}
 
 	default:
 		return nil, ctxerr.OpBadUsage(
-			u.Func, "(STRING_JSON|STRING_FILENAME|[]byte|io.Reader, ...)",
+			u.Func, "(STRING_JSON|STRING_FILENAME|[]byte|json.RawMessage|io.Reader, ...)",
 			expectedJSON, 1, false)
 	}
 
 	params = flat.Interfaces(params...)
-	var byTag map[string]interface{}
+	var byTag map[string]any
 
 	for i, p := range params {
-		switch op := p.(type) {
-		case *tdTag:
+		if op, ok := p.(*tdTag); ok && op.err == nil {
 			if byTag[op.tag] != nil {
 				return nil, ctxerr.OpBad(u.Func, `2 params have the same tag "%s"`, op.tag)
 			}
 			if byTag == nil {
-				byTag = map[string]interface{}{}
+				byTag = map[string]any{}
 			}
 			// Don't keep the tag layer
 			p = nil
@@ -149,19 +141,15 @@ func (u tdJSONUnmarshaler) unmarshal(expectedJSON interface{}, params []interfac
 				p = op.expectedValue.Interface()
 			}
 			byTag[op.tag] = newJSONNamedPlaceholder(op.tag, p)
-
-		default:
-			params[i] = newJSONNumPlaceholder(uint64(i+1), p)
 		}
+		params[i] = newJSONNumPlaceholder(uint64(i+1), p)
 	}
 
 	final, err := json.Parse(b, json.ParseOpts{
 		Placeholders:       params,
 		PlaceholdersByName: byTag,
-		OpShortcutFn:       u.resolveOpShortcut(),
 		OpFn:               u.resolveOp(),
 	})
-
 	if err != nil {
 		return nil, ctxerr.OpBad(u.Func, "JSON unmarshal error: %s", err)
 	}
@@ -170,8 +158,8 @@ func (u tdJSONUnmarshaler) unmarshal(expectedJSON interface{}, params []interfac
 }
 
 // resolveOp returns a closure usable as json.ParseOpts.OpFn.
-func (u tdJSONUnmarshaler) resolveOp() func(json.Operator, json.Position) (interface{}, error) {
-	return func(jop json.Operator, posInJSON json.Position) (interface{}, error) {
+func (u tdJSONUnmarshaler) resolveOp() func(json.Operator, json.Position) (any, error) {
+	return func(jop json.Operator, posInJSON json.Position) (any, error) {
 		op, exists := allOperators[jop.Name]
 		if !exists {
 			return nil, fmt.Errorf("unknown operator %s()", jop.Name)
@@ -197,36 +185,46 @@ func (u tdJSONUnmarshaler) resolveOp() func(json.Operator, json.Position) (inter
 
 		// Special cases
 		var min, max int
-		addNilParam := false
 		switch jop.Name {
 		case "Between":
 			min, max = 2, 3
 			if len(jop.Params) == 3 {
-				switch s, _ := jop.Params[2].(string); s {
-				case "[]", "BoundsInIn":
-					jop.Params[2] = BoundsInIn
-				case "[[", "BoundsInOut":
-					jop.Params[2] = BoundsInOut
-				case "]]", "BoundsOutIn":
-					jop.Params[2] = BoundsOutIn
-				case "][", "BoundsOutOut":
-					jop.Params[2] = BoundsOutOut
+				bad := false
+				switch tp := jop.Params[2].(type) {
+				case BoundsKind:
+					// Special case, accept numeric values of Bounds*
+					// constants, for the case:
+					//   td.JSON(`Between(40, 42, $1)`, td.BoundsInOut)
+				case string:
+					switch tp {
+					case "[]", "BoundsInIn":
+						jop.Params[2] = BoundsInIn
+					case "[[", "BoundsInOut":
+						jop.Params[2] = BoundsInOut
+					case "]]", "BoundsOutIn":
+						jop.Params[2] = BoundsOutIn
+					case "][", "BoundsOutOut":
+						jop.Params[2] = BoundsOutOut
+					default:
+						bad = true
+					}
 				default:
+					bad = true
+				}
+				if bad {
 					return nil, errors.New(`Between() bad 3rd parameter, use "[]", "[[", "]]" or "]["`)
 				}
 			}
-		case "N":
+		case "N", "Re":
 			min, max = 1, 2
-		case "Re":
-			min, max = 1, 2
-		case "SubMapOf":
-			min, max, addNilParam = 1, 1, true
-		case "SuperMapOf":
-			min, max, addNilParam = 1, 1, true
+		case "Sorted":
+			min, max = 0, -1
+		case "SubMapOf", "SuperMapOf":
+			min, max = 1, 1
 		default:
 			min = tfn.NumIn()
 			if tfn.IsVariadic() {
-				// for All(expected ...interface{}) → min == 1, as All() is a non-sense
+				// for All(expected ...any) → min == 1, as All() is a non-sense
 				max = -1
 			} else {
 				max = min
@@ -254,12 +252,9 @@ func (u tdJSONUnmarshaler) resolveOp() func(json.Operator, json.Position) (inter
 			for i, p := range jop.Params {
 				in[i] = reflect.ValueOf(p)
 			}
-			if addNilParam {
-				in = append(in, reflect.ValueOf(MapEntries(nil)))
-			}
 
 			// If the function is variadic, no need to check each param as all
-			// variadic operators have always a ...interface{}
+			// variadic operators have always a ...any
 			numCheck := len(in)
 			if tfn.IsVariadic() {
 				numCheck = tfn.NumIn() - 1
@@ -282,84 +277,83 @@ func (u tdJSONUnmarshaler) resolveOp() func(json.Operator, json.Position) (inter
 
 		// replace the location by the JSON/SubJSONOf/SuperJSONOf one
 		u.replaceLocation(tdOp, posInJSON)
-		return &tdJSONEmbedded{tdOp}, nil
+		return newJSONEmbedded(tdOp), nil
 	}
 }
 
-// resolveOpShortcut returns a closure usable as json.ParseOpts.OpShortcutFn.
-func (u tdJSONUnmarshaler) resolveOpShortcut() func(string, json.Position) (interface{}, bool) {
-	return func(opName string, posInJSON json.Position) (interface{}, bool) {
-		opFn := jsonOpShortcuts[opName]
-		if opFn != nil {
-			tdOp := opFn()
-
-			// replace the location by the JSON/SubJSONOf/SuperJSONOf one
-			u.replaceLocation(tdOp, posInJSON)
-
-			return newJSONNamedPlaceholder("^"+opName, tdOp), true
-		}
-		return nil, false
-	}
-}
-
-// tdJSONPlaceholder is an internal smuggler operator. It represents a
-// JSON placeholder in an unmarshaled JSON expected data
-// structure. It takes the JSON representation of data and compares it
-// to "expectedValue".
-//
-// It does its best to convert back the JSON pointed data to the type
-// of "expectedValue" or to the type behind the "expectedValue".
-type tdJSONPlaceholder struct {
+// tdJSONSmuggler is the base type for tdJSONPlaceholder & tdJSONEmbedded.
+type tdJSONSmuggler struct {
 	tdSmugglerBase // ignored by tools/gen_funcs.pl
-	name           string
-	num            uint64
 }
 
-func newJSONNamedPlaceholder(name string, expectedValue interface{}) TestDeep {
-	p := tdJSONPlaceholder{
-		tdSmugglerBase: newSmugglerBase(expectedValue, 1),
-		name:           name,
-	}
-
-	if !p.isTestDeeper {
-		p.expectedValue = reflect.ValueOf(expectedValue)
-	}
-	return &p
-}
-
-func newJSONNumPlaceholder(num uint64, expectedValue interface{}) TestDeep {
-	p := tdJSONPlaceholder{
-		tdSmugglerBase: newSmugglerBase(expectedValue, 1),
-		num:            num,
-	}
-
-	if !p.isTestDeeper {
-		p.expectedValue = reflect.ValueOf(expectedValue)
-	}
-	return &p
-}
-
-func (p *tdJSONPlaceholder) Match(ctx ctxerr.Context, got reflect.Value) *ctxerr.Error {
+func (s *tdJSONSmuggler) Match(ctx ctxerr.Context, got reflect.Value) *ctxerr.Error {
 	vgot, _ := jsonify(ctx, got) // Cannot fail
 
 	// Here, vgot type is either a bool, float64, string,
-	// []interface{}, a map[string]interface{} or simply nil
+	// []any, a map[string]any or simply nil
 
-	return p.jsonValueEqual(ctx, vgot)
+	return s.jsonValueEqual(ctx, vgot)
 }
 
-func (p *tdJSONPlaceholder) String() string {
-	// Only called by MarshalJSON(), and so only when p.isTestDeeper
-	return p.expectedValue.Interface().(TestDeep).String()
+func (s *tdJSONSmuggler) String() string {
+	return util.ToString(s.expectedValue.Interface())
 }
 
-func (p *tdJSONPlaceholder) HandleInvalid() bool {
+func (s *tdJSONSmuggler) HandleInvalid() bool {
 	return true
+}
+
+func (s *tdJSONSmuggler) TypeBehind() reflect.Type {
+	return s.internalTypeBehind()
+}
+
+// tdJSONPlaceholder is an internal smuggler operator. It represents a
+// JSON placeholder in an unmarshaled JSON expected data structure. As $1 in:
+//
+//	td.JSON(`{"foo": $1}`, td.Between(12, 34))
+//
+// It takes the JSON representation of data and compares it to
+// expectedValue.
+//
+// It does its best to convert back the JSON pointed data to the type
+// of expectedValue or to the type behind the expectedValue.
+type tdJSONPlaceholder struct {
+	tdJSONSmuggler
+	name string
+	num  uint64
+}
+
+func newJSONNamedPlaceholder(name string, expectedValue any) TestDeep {
+	p := tdJSONPlaceholder{
+		tdJSONSmuggler: tdJSONSmuggler{
+			tdSmugglerBase: newSmugglerBase(expectedValue, -100), // without location
+		},
+		name: name,
+	}
+
+	if !p.isTestDeeper {
+		p.expectedValue = reflect.ValueOf(expectedValue)
+	}
+	return &p
+}
+
+func newJSONNumPlaceholder(num uint64, expectedValue any) TestDeep {
+	p := tdJSONPlaceholder{
+		tdJSONSmuggler: tdJSONSmuggler{
+			tdSmugglerBase: newSmugglerBase(expectedValue, -100), // without location
+		},
+		num: num,
+	}
+
+	if !p.isTestDeeper {
+		p.expectedValue = reflect.ValueOf(expectedValue)
+	}
+	return &p
 }
 
 func (p *tdJSONPlaceholder) MarshalJSON() ([]byte, error) {
 	if !p.isTestDeeper {
-		var expected interface{}
+		var expected any
 		if p.expectedValue.IsValid() {
 			expected = p.expectedValue.Interface()
 		}
@@ -368,37 +362,50 @@ func (p *tdJSONPlaceholder) MarshalJSON() ([]byte, error) {
 
 	var b bytes.Buffer
 
-	start := b.Len()
 	if p.num == 0 {
 		fmt.Fprintf(&b, `"$%s"`, p.name)
-
-		// Don't add a comment for operator shortcuts (aka $^NotZero)
-		if p.name[0] == '^' {
-			return b.Bytes(), nil
-		}
 	} else {
 		fmt.Fprintf(&b, `"$%d"`, p.num)
 	}
 
 	b.WriteString(` /* `)
 
-	indent := "\n" + strings.Repeat(" ", b.Len()-start)
-	b.WriteString(strings.Replace(p.String(), "\n", indent, -1)) //nolint: gocritic
+	indent := "\n" + strings.Repeat(" ", b.Len())
+	b.WriteString(strings.ReplaceAll(p.String(), "\n", indent))
 
 	b.WriteString(` */`)
 
 	return b.Bytes(), nil
 }
 
-// tdJSONEmbedded represents a MarshalJSON'able operator.
+// tdJSONEmbedded represents a MarshalJSON'able operator. As Between() in:
+//
+//	td.JSON(`{"foo": Between(12, 34)}`)
+//
+// tdSmugglerBase always contains a TestDeep operator, newJSONEmbedded()
+// ensures that.
+//
+// It does its best to convert back the JSON pointed data to the type
+// of the type behind the expectedValue (which is always a TestDeep
+// operator).
 type tdJSONEmbedded struct {
-	TestDeep
+	tdJSONSmuggler
+}
+
+func newJSONEmbedded(tdOp TestDeep) TestDeep {
+	e := tdJSONEmbedded{
+		tdJSONSmuggler: tdJSONSmuggler{
+			tdSmugglerBase: newSmugglerBase(tdOp, -100), // without location
+		},
+	}
+	return &e
 }
 
 func (e *tdJSONEmbedded) MarshalJSON() ([]byte, error) {
 	return []byte(e.String()), nil
 }
 
+// tdJSON is the JSON operator.
 type tdJSON struct {
 	baseOKNil
 	expected reflect.Value
@@ -415,7 +422,7 @@ func gotViaJSON(ctx ctxerr.Context, pGot *reflect.Value) *ctxerr.Error {
 	return nil
 }
 
-func jsonify(ctx ctxerr.Context, got reflect.Value) (interface{}, *ctxerr.Error) {
+func jsonify(ctx ctxerr.Context, got reflect.Value) (any, *ctxerr.Error) {
 	gotIf, ok := dark.GetInterface(got, true)
 	if !ok {
 		return nil, ctx.CannotCompareError()
@@ -432,8 +439,8 @@ func jsonify(ctx ctxerr.Context, got reflect.Value) (interface{}, *ctxerr.Error)
 		}
 	}
 
-	// As Marshal succeeded, Unmarshal in an interface{} cannot fail
-	var vgot interface{}
+	// As Marshal succeeded, Unmarshal in an any cannot fail
+	var vgot any
 	ejson.Unmarshal(b, &vgot) //nolint: errcheck
 	return vgot, nil
 }
@@ -442,37 +449,38 @@ func jsonify(ctx ctxerr.Context, got reflect.Value) (interface{}, *ctxerr.Error)
 // input(JSON): nil,bool,str,int,float,array,slice,map,struct,ptr
 
 // JSON operator allows to compare the JSON representation of data
-// against "expectedJSON". "expectedJSON" can be a:
+// against expectedJSON. expectedJSON can be a:
 //
 //   - string containing JSON data like `{"fullname":"Bob","age":42}`
 //   - string containing a JSON filename, ending with ".json" (its
-//     content is ioutil.ReadFile before unmarshaling)
+//     content is [os.ReadFile] before unmarshaling)
 //   - []byte containing JSON data
-//   - io.Reader stream containing JSON data (is ioutil.ReadAll before
-//     unmarshaling)
+//   - [encoding/json.RawMessage] containing JSON data
+//   - [io.Reader] stream containing JSON data (is [io.ReadAll]
+//     before unmarshaling)
 //
-// "expectedJSON" JSON value can contain placeholders. The "params"
-// are for any placeholder parameters in "expectedJSON". "params" can
-// contain TestDeep operators as well as raw values. A placeholder can
+// expectedJSON JSON value can contain placeholders. The params
+// are for any placeholder parameters in expectedJSON. params can
+// contain [TestDeep] operators as well as raw values. A placeholder can
 // be numeric like $2 or named like $name and always references an
-// item in "params".
+// item in params.
 //
 // Numeric placeholders reference the n'th "operators" item (starting
-// at 1). Named placeholders are used with Tag operator as follows:
+// at 1). Named placeholders are used with [Tag] operator as follows:
 //
-//   td.Cmp(t, gotValue,
-//     td.JSON(`{"fullname": $name, "age": $2, "gender": $3}`,
-//       td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
-//       td.Between(41, 43),                  // matches only $2
-//       "male"))                             // matches only $3
+//	td.Cmp(t, gotValue,
+//	  td.JSON(`{"fullname": $name, "age": $2, "gender": $3}`,
+//	    td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
+//	    td.Between(41, 43),                  // matches only $2
+//	    "male"))                             // matches only $3
 //
 // Note that placeholders can be double-quoted as in:
 //
-//   td.Cmp(t, gotValue,
-//     td.JSON(`{"fullname": "$name", "age": "$2", "gender": "$3"}`,
-//       td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
-//       td.Between(41, 43),                  // matches only $2
-//       "male"))                             // matches only $3
+//	td.Cmp(t, gotValue,
+//	  td.JSON(`{"fullname": "$name", "age": "$2", "gender": "$3"}`,
+//	    td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
+//	    td.Between(41, 43),                  // matches only $2
+//	    "male"))                             // matches only $3
 //
 // It makes no difference whatever the underlying type of the replaced
 // item is (= double quoting a placeholder matching a number is not a
@@ -485,21 +493,22 @@ func jsonify(ctx ctxerr.Context, got reflect.Value) (interface{}, *ctxerr.Error)
 // is an operator, to the type behind the operator. Allowing to do
 // things like:
 //
-//   td.Cmp(t, gotValue, td.JSON(`{"foo":$1}`, []int{1, 2, 3, 4}))
-//   td.Cmp(t, gotValue,
-//     td.JSON(`{"foo":$1}`, []interface{}{1, 2, td.Between(2, 4), 4}))
-//   td.Cmp(t, gotValue, td.JSON(`{"foo":$1}`, td.Between(27, 32)))
+//	td.Cmp(t, gotValue, td.JSON(`{"foo":$1}`, []int{1, 2, 3, 4}))
+//	td.Cmp(t, gotValue,
+//	  td.JSON(`{"foo":$1}`, []any{1, 2, td.Between(2, 4), 4}))
+//	td.Cmp(t, gotValue, td.JSON(`{"foo":$1}`, td.Between(27, 32)))
 //
 // Of course, it does this conversion only if the expected type can be
 // guessed. In the case the conversion cannot occur, data is compared
 // as is, in its freshly unmarshaled JSON form (so as bool, float64,
-// string, []interface{}, map[string]interface{} or simply nil).
+// string, []any, map[string]any or simply nil).
 //
-// Note "expectedJSON" can be a []byte, JSON filename or io.Reader:
+// Note expectedJSON can be a []byte, an [encoding/json.RawMessage], a
+// JSON filename or a [io.Reader]:
 //
-//   td.Cmp(t, gotValue, td.JSON("file.json", td.Between(12, 34)))
-//   td.Cmp(t, gotValue, td.JSON([]byte(`[1, $1, 3]`), td.Between(12, 34)))
-//   td.Cmp(t, gotValue, td.JSON(osFile, td.Between(12, 34)))
+//	td.Cmp(t, gotValue, td.JSON("file.json", td.Between(12, 34)))
+//	td.Cmp(t, gotValue, td.JSON([]byte(`[1, $1, 3]`), td.Between(12, 34)))
+//	td.Cmp(t, gotValue, td.JSON(osFile, td.Between(12, 34)))
 //
 // A JSON filename ends with ".json".
 //
@@ -507,32 +516,32 @@ func jsonify(ctx ctxerr.Context, got reflect.Value) (interface{}, *ctxerr.Error)
 // just double it to escape it. Note it is only needed when the "$" is
 // the first character of a string:
 //
-//   td.Cmp(t, gotValue,
-//     td.JSON(`{"fullname": "$name", "details": "$$info", "age": $2}`,
-//       td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
-//       td.Between(41, 43)))                 // matches only $2
+//	td.Cmp(t, gotValue,
+//	  td.JSON(`{"fullname": "$name", "details": "$$info", "age": $2}`,
+//	    td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
+//	    td.Between(41, 43)))                 // matches only $2
 //
 // For the "details" key, the raw value "$info" is expected, no
 // placeholders are involved here.
 //
-// Note that Lax mode is automatically enabled by JSON operator to
+// Note that [Lax] mode is automatically enabled by JSON operator to
 // simplify numeric tests.
 //
 // Comments can be embedded in JSON data:
 //
-//   td.Cmp(t, gotValue,
-//     td.JSON(`
-//   {
-//     // A guy properties:
-//     "fullname": "$name",  // The full name of the guy
-//     "details":  "$$info", // Literally "$info", thanks to "$" escape
-//     "age":      $2        /* The age of the guy:
-//                              - placeholder unquoted, but could be without
-//                                any change
-//                              - to demonstrate a multi-lines comment */
-//   }`,
-//       td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
-//       td.Between(41, 43)))                 // matches only $2
+//	td.Cmp(t, gotValue,
+//	  td.JSON(`
+//	{
+//	  // A guy properties:
+//	  "fullname": "$name",  // The full name of the guy
+//	  "details":  "$$info", // Literally "$info", thanks to "$" escape
+//	  "age":      $2        /* The age of the guy:
+//	                           - placeholder unquoted, but could be without
+//	                             any change
+//	                           - to demonstrate a multi-lines comment */
+//	}`,
+//	    td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
+//	    td.Between(41, 43)))                 // matches only $2
 //
 // Comments, like in go, have 2 forms. To quote the Go language specification:
 //   - line comments start with the character sequence // and stop at the
@@ -540,70 +549,134 @@ func jsonify(ctx ctxerr.Context, got reflect.Value) (interface{}, *ctxerr.Error)
 //   - multi-lines comments start with the character sequence /* and stop
 //     with the first subsequent character sequence */.
 //
-// Most operators can be directly embedded in JSON without requiring
-// any placeholder.
+// Other JSON divergences:
+//   - ',' can precede a '}' or a ']' (as in go);
+//   - strings can contain non-escaped \n, \r and \t;
+//   - raw strings are accepted (r{raw}, r!raw!, …), see below;
+//   - int_lit & float_lit numbers as defined in go spec are accepted;
+//   - numbers can be prefixed by '+'.
 //
-//   td.Cmp(t, gotValue,
-//     td.JSON(`
-//   {
-//     "fullname": HasPrefix("Foo"),
-//     "age":      Between(41, 43),
-//     "details":  SuperMapOf({
-//       "address": NotEmpty(),
-//       "car":     Any("Peugeot", "Tesla", "Jeep") // any of these
-//     })
-//   }`))
+// Most operators can be directly embedded in JSON without requiring
+// any placeholder. If an operators does not take any parameter, the
+// parenthesis can be omitted.
+//
+//	td.Cmp(t, gotValue,
+//	  td.JSON(`
+//	{
+//	  "fullname": HasPrefix("Foo"),
+//	  "age":      Between(41, 43),
+//	  "details":  SuperMapOf({
+//	    "address": NotEmpty, // () are optional when no parameters
+//	    "car":     Any("Peugeot", "Tesla", "Jeep") // any of these
+//	  })
+//	}`))
 //
 // Placeholders can be used anywhere, even in operators parameters as in:
 //
-//   td.Cmp(t, gotValue, td.JSON(`{"fullname": HasPrefix($1)}`, "Zip"))
+//	td.Cmp(t, gotValue, td.JSON(`{"fullname": HasPrefix($1)}`, "Zip"))
 //
 // A few notes about operators embedding:
-//   - SubMapOf and SuperMapOf take only one parameter, a JSON object;
-//   - the optional 3rd parameter of Between has to be specified as a string
+//   - [SubMapOf] and [SuperMapOf] take only one parameter, a JSON object;
+//   - the optional 3rd parameter of [Between] has to be specified as a string
 //     and can be: "[]" or "BoundsInIn" (default), "[[" or "BoundsInOut",
 //     "]]" or "BoundsOutIn", "][" or "BoundsOutOut";
-//   - not all operators are embeddable only the following are;
-//   - All, Any, ArrayEach, Bag, Between, Contains, ContainsKey, Empty, Gt,
-//     Gte, HasPrefix, HasSuffix, Ignore, JSONPointer, Keys, Len, Lt, Lte,
-//     MapEach, N, NaN, Nil, None, Not, NotAny, NotEmpty, NotNaN, NotNil,
-//     NotZero, Re, ReAll, Set, SubBagOf, SubMapOf, SubSetOf, SuperBagOf,
-//     SuperMapOf, SuperSetOf, Values and Zero.
+//   - not all operators are embeddable only the following are: [All],
+//     [Any], [ArrayEach], [Bag], [Between], [Contains],
+//     [ContainsKey], [Empty], [First], [Grep], [Gt], [Gte],
+//     [HasPrefix], [HasSuffix], [Ignore], [JSONPointer], [Keys],
+//     [Last], [Len], [Lt], [Lte], [MapEach], [N], [NaN], [Nil],
+//     [None], [Not], [NotAny], [NotEmpty], [NotNaN], [NotNil],
+//     [NotZero], [Re], [ReAll], [Set], [Sort], [Sorted], [SubBagOf],
+//     [SubMapOf], [SubSetOf], [SuperBagOf], [SuperMapOf],
+//     [SuperSetOf], [Values] and [Zero].
 //
-// Operators taking no parameters can also be directly embedded in
-// JSON data using $^OperatorName or "$^OperatorName" notation. They
-// are named shortcut operators (they predate the above operators embedding
-// but they subsist for compatibility):
+// It is also possible to embed operators in JSON strings. This way,
+// the JSON specification can be fulfilled. To avoid collision with
+// possible strings, just prefix the first operator name with
+// "$^". The previous example becomes:
 //
-//   td.Cmp(t, gotValue, td.JSON(`{"id": $1}`, td.NotZero()))
+//	td.Cmp(t, gotValue,
+//	  td.JSON(`
+//	{
+//	  "fullname": "$^HasPrefix(\"Foo\")",
+//	  "age":      "$^Between(41, 43)",
+//	  "details":  "$^SuperMapOf({
+//	    \"address\": NotEmpty, // () are optional when no parameters
+//	    \"car\":     Any(\"Peugeot\", \"Tesla\", \"Jeep\") // any of these
+//	  })"
+//	}`))
 //
-// can be written as:
+// As you can see, in this case, strings in strings have to be
+// escaped. Fortunately, newlines are accepted, but unfortunately they
+// are forbidden by JSON specification. To avoid too much escaping,
+// raw strings are accepted. A raw string is a "r" followed by a
+// delimiter, the corresponding delimiter closes the string. The
+// following raw strings are all the same as "foo\\bar(\"zip\")!":
+//   - r'foo\bar"zip"!'
+//   - r,foo\bar"zip"!,
+//   - r%foo\bar"zip"!%
+//   - r(foo\bar("zip")!)
+//   - r{foo\bar("zip")!}
+//   - r[foo\bar("zip")!]
+//   - r<foo\bar("zip")!>
 //
-//   td.Cmp(t, gotValue, td.JSON(`{"id": $^NotZero}`))
+// So non-bracketing delimiters use the same character before and
+// after, but the 4 sorts of ASCII brackets (round, angle, square,
+// curly) all nest: r[x[y]z] equals "x[y]z". The end delimiter cannot
+// be escaped.
 //
-// or
+// With raw strings, the previous example becomes:
 //
-//   td.Cmp(t, gotValue, td.JSON(`{"id": "$^NotZero"}`))
+//	td.Cmp(t, gotValue,
+//	  td.JSON(`
+//	{
+//	  "fullname": "$^HasPrefix(r<Foo>)",
+//	  "age":      "$^Between(41, 43)",
+//	  "details":  "$^SuperMapOf({
+//	    r<address>: NotEmpty, // () are optional when no parameters
+//	    r<car>:     Any(r<Peugeot>, r<Tesla>, r<Jeep>) // any of these
+//	  })"
+//	}`))
+//
+// Note that raw strings are accepted anywhere, not only in original
+// JSON strings.
+//
+// To be complete, $^ can prefix an operator even outside a
+// string. This is accepted for compatibility purpose as the first
+// operator embedding feature used this way to embed some operators.
+//
+// So the following calls are all equivalent:
+//
+//	td.Cmp(t, gotValue, td.JSON(`{"id": $1}`, td.NotZero()))
+//	td.Cmp(t, gotValue, td.JSON(`{"id": NotZero}`))
+//	td.Cmp(t, gotValue, td.JSON(`{"id": NotZero()}`))
+//	td.Cmp(t, gotValue, td.JSON(`{"id": $^NotZero}`))
+//	td.Cmp(t, gotValue, td.JSON(`{"id": $^NotZero()}`))
+//	td.Cmp(t, gotValue, td.JSON(`{"id": "$^NotZero"}`))
+//	td.Cmp(t, gotValue, td.JSON(`{"id": "$^NotZero()"}`))
 //
 // As for placeholders, there is no differences between $^NotZero and
 // "$^NotZero".
 //
-// The allowed shortcut operators follow:
-//   - Empty    → $^Empty
-//   - Ignore   → $^Ignore
-//   - NaN      → $^NaN
-//   - Nil      → $^Nil
-//   - NotEmpty → $^NotEmpty
-//   - NotNaN   → $^NotNaN
-//   - NotNil   → $^NotNil
-//   - NotZero  → $^NotZero
-//   - Zero     → $^Zero
+// Tip: when an [io.Reader] is expected to contain JSON data, it
+// cannot be tested directly, but using the [Smuggle] operator simply
+// solves the problem:
 //
-// TypeBehind method returns the reflect.Type of the "expectedJSON"
-// json.Unmarshal'ed. So it can be bool, string, float64,
-// []interface{}, map[string]interface{} or interface{} in case
-// "expectedJSON" is "null".
-func JSON(expectedJSON interface{}, params ...interface{}) TestDeep {
+//	var body io.Reader
+//	// …
+//	td.Cmp(t, body, td.Smuggle(json.RawMessage{}, td.JSON(`{"foo":1}`)))
+//	// or equally
+//	td.Cmp(t, body, td.Smuggle(json.RawMessage(nil), td.JSON(`{"foo":1}`)))
+//
+// [Smuggle] reads from body into an [encoding/json.RawMessage] then
+// this buffer is unmarshaled by JSON operator before the comparison.
+//
+// TypeBehind method returns the [reflect.Type] of the expectedJSON
+// once JSON unmarshaled. So it can be bool, string, float64, []any,
+// map[string]any or any in case expectedJSON is "null".
+//
+// See also [JSONPointer], [SubJSONOf] and [SuperJSONOf].
+func JSON(expectedJSON any, params ...any) TestDeep {
 	j := &tdJSON{
 		baseOKNil: newBaseOKNil(3),
 	}
@@ -663,8 +736,8 @@ func (j *tdJSON) TypeBehind() reflect.Type {
 
 	if j.expected.IsValid() {
 		// In case we have an operator at the root, delegate it the call
-		if je, ok := j.expected.Interface().(*tdJSONEmbedded); ok {
-			return je.TypeBehind()
+		if tdOp, ok := j.expected.Interface().(TestDeep); ok {
+			return tdOp.TypeBehind()
 		}
 		return j.expected.Type()
 	}
@@ -683,54 +756,55 @@ var _ TestDeep = &tdMapJSON{}
 // input(SubJSONOf): map,struct,ptr(ptr on map/struct)
 
 // SubJSONOf operator allows to compare the JSON representation of
-// data against "expectedJSON". Unlike JSON operator, marshaled data
-// must be a JSON object/map (aka {…}). "expectedJSON" can be a:
+// data against expectedJSON. Unlike [JSON] operator, marshaled data
+// must be a JSON object/map (aka {…}). expectedJSON can be a:
 //
 //   - string containing JSON data like `{"fullname":"Bob","age":42}`
 //   - string containing a JSON filename, ending with ".json" (its
-//     content is ioutil.ReadFile before unmarshaling)
+//     content is [os.ReadFile] before unmarshaling)
 //   - []byte containing JSON data
-//   - io.Reader stream containing JSON data (is ioutil.ReadAll before
+//   - [encoding/json.RawMessage] containing JSON data
+//   - [io.Reader] stream containing JSON data (is [io.ReadAll] before
 //     unmarshaling)
 //
-// JSON data contained in "expectedJSON" must be a JSON object/map
+// JSON data contained in expectedJSON must be a JSON object/map
 // (aka {…}) too. During a match, each expected entry should match in
 // the compared map. But some expected entries can be missing from the
 // compared map.
 //
-//   type MyStruct struct {
-//     Name string `json:"name"`
-//     Age  int    `json:"age"`
-//   }
-//   got := MyStruct{
-//     Name: "Bob",
-//     Age:  42,
-//   }
-//   td.Cmp(t, got, td.SubJSONOf(`{"name": "Bob", "age": 42, "city": "NY"}`)) // succeeds
-//   td.Cmp(t, got, td.SubJSONOf(`{"name": "Bob", "zip": 666}`))              // fails, extra "age"
+//	type MyStruct struct {
+//	  Name string `json:"name"`
+//	  Age  int    `json:"age"`
+//	}
+//	got := MyStruct{
+//	  Name: "Bob",
+//	  Age:  42,
+//	}
+//	td.Cmp(t, got, td.SubJSONOf(`{"name": "Bob", "age": 42, "city": "NY"}`)) // succeeds
+//	td.Cmp(t, got, td.SubJSONOf(`{"name": "Bob", "zip": 666}`))              // fails, extra "age"
 //
-// "expectedJSON" JSON value can contain placeholders. The "params"
-// are for any placeholder parameters in "expectedJSON". "params" can
-// contain TestDeep operators as well as raw values. A placeholder can
+// expectedJSON JSON value can contain placeholders. The params
+// are for any placeholder parameters in expectedJSON. params can
+// contain [TestDeep] operators as well as raw values. A placeholder can
 // be numeric like $2 or named like $name and always references an
-// item in "params".
+// item in params.
 //
 // Numeric placeholders reference the n'th "operators" item (starting
-// at 1). Named placeholders are used with Tag operator as follows:
+// at 1). Named placeholders are used with [Tag] operator as follows:
 //
-//   td.Cmp(t, gotValue,
-//     td.SubJSONOf(`{"fullname": $name, "age": $2, "gender": $3}`,
-//       td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
-//       td.Between(41, 43),                  // matches only $2
-//       "male"))                             // matches only $3
+//	td.Cmp(t, gotValue,
+//	  td.SubJSONOf(`{"fullname": $name, "age": $2, "gender": $3}`,
+//	    td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
+//	    td.Between(41, 43),                  // matches only $2
+//	    "male"))                             // matches only $3
 //
 // Note that placeholders can be double-quoted as in:
 //
-//   td.Cmp(t, gotValue,
-//     td.SubJSONOf(`{"fullname": "$name", "age": "$2", "gender": "$3"}`,
-//       td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
-//       td.Between(41, 43),                  // matches only $2
-//       "male"))                             // matches only $3
+//	td.Cmp(t, gotValue,
+//	  td.SubJSONOf(`{"fullname": "$name", "age": "$2", "gender": "$3"}`,
+//	    td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
+//	    td.Between(41, 43),                  // matches only $2
+//	    "male"))                             // matches only $3
 //
 // It makes no difference whatever the underlying type of the replaced
 // item is (= double quoting a placeholder matching a number is not a
@@ -743,23 +817,24 @@ var _ TestDeep = &tdMapJSON{}
 // is an operator, to the type behind the operator. Allowing to do
 // things like:
 //
-//   td.Cmp(t, gotValue,
-//     td.SubJSONOf(`{"foo":$1, "bar": 12}`, []int{1, 2, 3, 4}))
-//   td.Cmp(t, gotValue,
-//     td.SubJSONOf(`{"foo":$1, "bar": 12}`, []interface{}{1, 2, td.Between(2, 4), 4}))
-//   td.Cmp(t, gotValue,
-//     td.SubJSONOf(`{"foo":$1, "bar": 12}`, td.Between(27, 32)))
+//	td.Cmp(t, gotValue,
+//	  td.SubJSONOf(`{"foo":$1, "bar": 12}`, []int{1, 2, 3, 4}))
+//	td.Cmp(t, gotValue,
+//	  td.SubJSONOf(`{"foo":$1, "bar": 12}`, []any{1, 2, td.Between(2, 4), 4}))
+//	td.Cmp(t, gotValue,
+//	  td.SubJSONOf(`{"foo":$1, "bar": 12}`, td.Between(27, 32)))
 //
 // Of course, it does this conversion only if the expected type can be
 // guessed. In the case the conversion cannot occur, data is compared
 // as is, in its freshly unmarshaled JSON form (so as bool, float64,
-// string, []interface{}, map[string]interface{} or simply nil).
+// string, []any, map[string]any or simply nil).
 //
-// Note "expectedJSON" can be a []byte, JSON filename or io.Reader:
+// Note expectedJSON can be a []byte, an [encoding/json.RawMessage], a
+// JSON filename or a [io.Reader]:
 //
-//   td.Cmp(t, gotValue, td.SubJSONOf("file.json", td.Between(12, 34)))
-//   td.Cmp(t, gotValue, td.SubJSONOf([]byte(`[1, $1, 3]`), td.Between(12, 34)))
-//   td.Cmp(t, gotValue, td.SubJSONOf(osFile, td.Between(12, 34)))
+//	td.Cmp(t, gotValue, td.SubJSONOf("file.json", td.Between(12, 34)))
+//	td.Cmp(t, gotValue, td.SubJSONOf([]byte(`[1, $1, 3]`), td.Between(12, 34)))
+//	td.Cmp(t, gotValue, td.SubJSONOf(osFile, td.Between(12, 34)))
 //
 // A JSON filename ends with ".json".
 //
@@ -767,32 +842,32 @@ var _ TestDeep = &tdMapJSON{}
 // just double it to escape it. Note it is only needed when the "$" is
 // the first character of a string:
 //
-//   td.Cmp(t, gotValue,
-//     td.SubJSONOf(`{"fullname": "$name", "details": "$$info", "age": $2}`,
-//       td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
-//       td.Between(41, 43)))                 // matches only $2
+//	td.Cmp(t, gotValue,
+//	  td.SubJSONOf(`{"fullname": "$name", "details": "$$info", "age": $2}`,
+//	    td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
+//	    td.Between(41, 43)))                 // matches only $2
 //
 // For the "details" key, the raw value "$info" is expected, no
 // placeholders are involved here.
 //
-// Note that Lax mode is automatically enabled by SubJSONOf operator to
+// Note that [Lax] mode is automatically enabled by SubJSONOf operator to
 // simplify numeric tests.
 //
 // Comments can be embedded in JSON data:
 //
-//   td.Cmp(t, gotValue,
-//     SubJSONOf(`
-//   {
-//     // A guy properties:
-//     "fullname": "$name",  // The full name of the guy
-//     "details":  "$$info", // Literally "$info", thanks to "$" escape
-//     "age":      $2        /* The age of the guy:
-//                              - placeholder unquoted, but could be without
-//                                any change
-//                              - to demonstrate a multi-lines comment */
-//   }`,
-//       td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
-//       td.Between(41, 43)))                 // matches only $2
+//	td.Cmp(t, gotValue,
+//	  SubJSONOf(`
+//	{
+//	  // A guy properties:
+//	  "fullname": "$name",  // The full name of the guy
+//	  "details":  "$$info", // Literally "$info", thanks to "$" escape
+//	  "age":      $2        /* The age of the guy:
+//	                           - placeholder unquoted, but could be without
+//	                             any change
+//	                           - to demonstrate a multi-lines comment */
+//	}`,
+//	    td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
+//	    td.Between(41, 43)))                 // matches only $2
 //
 // Comments, like in go, have 2 forms. To quote the Go language specification:
 //   - line comments start with the character sequence // and stop at the
@@ -800,73 +875,138 @@ var _ TestDeep = &tdMapJSON{}
 //   - multi-lines comments start with the character sequence /* and stop
 //     with the first subsequent character sequence */.
 //
-// Most operators can be directly embedded in SubJSONOf without requiring
-// any placeholder.
+// Other JSON divergences:
+//   - ',' can precede a '}' or a ']' (as in go);
+//   - strings can contain non-escaped \n, \r and \t;
+//   - raw strings are accepted (r{raw}, r!raw!, …), see below;
+//   - int_lit & float_lit numbers as defined in go spec are accepted;
+//   - numbers can be prefixed by '+'.
 //
-//   td.Cmp(t, gotValue,
-//     td.SubJSONOf(`
-//   {
-//     "fullname": HasPrefix("Foo"),
-//     "age":      Between(41, 43),
-//     "details":  SuperMapOf({
-//       "address": NotEmpty(),
-//       "car":     Any("Peugeot", "Tesla", "Jeep") // any of these
-//     })
-//   }`))
+// Most operators can be directly embedded in SubJSONOf without requiring
+// any placeholder. If an operators does not take any parameter, the
+// parenthesis can be omitted.
+//
+//	td.Cmp(t, gotValue,
+//	  td.SubJSONOf(`
+//	{
+//	  "fullname": HasPrefix("Foo"),
+//	  "age":      Between(41, 43),
+//	  "details":  SuperMapOf({
+//	    "address": NotEmpty, // () are optional when no parameters
+//	    "car":     Any("Peugeot", "Tesla", "Jeep") // any of these
+//	  })
+//	}`))
 //
 // Placeholders can be used anywhere, even in operators parameters as in:
 //
-//   td.Cmp(t, gotValue,
-//     td.SubJSONOf(`{"fullname": HasPrefix($1), "bar": 42}`, "Zip"))
+//	td.Cmp(t, gotValue,
+//	  td.SubJSONOf(`{"fullname": HasPrefix($1), "bar": 42}`, "Zip"))
 //
 // A few notes about operators embedding:
-//   - SubMapOf and SuperMapOf take only one parameter, a JSON object;
-//   - the optional 3rd parameter of Between has to be specified as a string
+//   - [SubMapOf] and [SuperMapOf] take only one parameter, a JSON object;
+//   - the optional 3rd parameter of [Between] has to be specified as a string
 //     and can be: "[]" or "BoundsInIn" (default), "[[" or "BoundsInOut",
 //     "]]" or "BoundsOutIn", "][" or "BoundsOutOut";
-//   - not all operators are embeddable only the following are;
-//   - All, Any, ArrayEach, Bag, Between, Contains, ContainsKey, Empty, Gt,
-//     Gte, HasPrefix, HasSuffix, Ignore, JSONPointer, Keys, Len, Lt, Lte,
-//     MapEach, N, NaN, Nil, None, Not, NotAny, NotEmpty, NotNaN, NotNil,
-//     NotZero, Re, ReAll, Set, SubBagOf, SubMapOf, SubSetOf, SuperBagOf,
-//     SuperMapOf, SuperSetOf, Values and Zero.
+//   - not all operators are embeddable only the following are: [All],
+//     [Any], [ArrayEach], [Bag], [Between], [Contains],
+//     [ContainsKey], [Empty], [First], [Grep], [Gt], [Gte],
+//     [HasPrefix], [HasSuffix], [Ignore], [JSONPointer], [Keys],
+//     [Last], [Len], [Lt], [Lte], [MapEach], [N], [NaN], [Nil],
+//     [None], [Not], [NotAny], [NotEmpty], [NotNaN], [NotNil],
+//     [NotZero], [Re], [ReAll], [Set], [Sort], [Sorted], [SubBagOf],
+//     [SubMapOf], [SubSetOf], [SuperBagOf], [SuperMapOf],
+//     [SuperSetOf], [Values] and [Zero].
 //
-// Operators taking no parameters can also be directly embedded in
-// JSON data using $^OperatorName or "$^OperatorName" notation. They
-// are named shortcut operators (they predate the above operators embedding
-// but they subsist for compatibility):
+// It is also possible to embed operators in JSON strings. This way,
+// the JSON specification can be fulfilled. To avoid collision with
+// possible strings, just prefix the first operator name with
+// "$^". The previous example becomes:
 //
-//   td.Cmp(t, gotValue, td.SubJSONOf(`{"id": $1, "bar": 42}`, td.NotZero()))
+//	td.Cmp(t, gotValue,
+//	  td.SubJSONOf(`
+//	{
+//	  "fullname": "$^HasPrefix(\"Foo\")",
+//	  "age":      "$^Between(41, 43)",
+//	  "details":  "$^SuperMapOf({
+//	    \"address\": NotEmpty, // () are optional when no parameters
+//	    \"car\":     Any(\"Peugeot\", \"Tesla\", \"Jeep\") // any of these
+//	  })"
+//	}`))
 //
-// can be written as:
+// As you can see, in this case, strings in strings have to be
+// escaped. Fortunately, newlines are accepted, but unfortunately they
+// are forbidden by JSON specification. To avoid too much escaping,
+// raw strings are accepted. A raw string is a "r" followed by a
+// delimiter, the corresponding delimiter closes the string. The
+// following raw strings are all the same as "foo\\bar(\"zip\")!":
+//   - r'foo\bar"zip"!'
+//   - r,foo\bar"zip"!,
+//   - r%foo\bar"zip"!%
+//   - r(foo\bar("zip")!)
+//   - r{foo\bar("zip")!}
+//   - r[foo\bar("zip")!]
+//   - r<foo\bar("zip")!>
 //
-//   td.Cmp(t, gotValue, td.SubJSONOf(`{"id": $^NotZero, "bar": 42}`))
+// So non-bracketing delimiters use the same character before and
+// after, but the 4 sorts of ASCII brackets (round, angle, square,
+// curly) all nest: r[x[y]z] equals "x[y]z". The end delimiter cannot
+// be escaped.
 //
-// or
+// With raw strings, the previous example becomes:
 //
-//   td.Cmp(t, gotValue, td.SubJSONOf(`{"id": "$^NotZero", "bar": 42}`))
+//	td.Cmp(t, gotValue,
+//	  td.SubJSONOf(`
+//	{
+//	  "fullname": "$^HasPrefix(r<Foo>)",
+//	  "age":      "$^Between(41, 43)",
+//	  "details":  "$^SuperMapOf({
+//	    r<address>: NotEmpty, // () are optional when no parameters
+//	    r<car>:     Any(r<Peugeot>, r<Tesla>, r<Jeep>) // any of these
+//	  })"
+//	}`))
+//
+// Note that raw strings are accepted anywhere, not only in original
+// JSON strings.
+//
+// To be complete, $^ can prefix an operator even outside a
+// string. This is accepted for compatibility purpose as the first
+// operator embedding feature used this way to embed some operators.
+//
+// So the following calls are all equivalent:
+//
+//	td.Cmp(t, gotValue, td.SubJSONOf(`{"id": $1}`, td.NotZero()))
+//	td.Cmp(t, gotValue, td.SubJSONOf(`{"id": NotZero}`))
+//	td.Cmp(t, gotValue, td.SubJSONOf(`{"id": NotZero()}`))
+//	td.Cmp(t, gotValue, td.SubJSONOf(`{"id": $^NotZero}`))
+//	td.Cmp(t, gotValue, td.SubJSONOf(`{"id": $^NotZero()}`))
+//	td.Cmp(t, gotValue, td.SubJSONOf(`{"id": "$^NotZero"}`))
+//	td.Cmp(t, gotValue, td.SubJSONOf(`{"id": "$^NotZero()"}`))
 //
 // As for placeholders, there is no differences between $^NotZero and
 // "$^NotZero".
 //
-// The allowed shortcut operators follow:
-//   - Empty    → $^Empty
-//   - Ignore   → $^Ignore
-//   - NaN      → $^NaN
-//   - Nil      → $^Nil
-//   - NotEmpty → $^NotEmpty
-//   - NotNaN   → $^NotNaN
-//   - NotNil   → $^NotNil
-//   - NotZero  → $^NotZero
-//   - Zero     → $^Zero
+// Tip: when an [io.Reader] is expected to contain JSON data, it
+// cannot be tested directly, but using the [Smuggle] operator simply
+// solves the problem:
 //
-// TypeBehind method returns the map[string]interface{} type.
-func SubJSONOf(expectedJSON interface{}, params ...interface{}) TestDeep {
+//	var body io.Reader
+//	// …
+//	td.Cmp(t, body, td.Smuggle(json.RawMessage{}, td.SubJSONOf(`{"foo":1,"bar":2}`)))
+//	// or equally
+//	td.Cmp(t, body, td.Smuggle(json.RawMessage(nil), td.SubJSONOf(`{"foo":1,"bar":2}`)))
+//
+// [Smuggle] reads from body into an [encoding/json.RawMessage] then
+// this buffer is unmarshaled by SubJSONOf operator before the comparison.
+//
+// TypeBehind method returns the map[string]any type.
+//
+// See also [JSON], [JSONPointer] and [SuperJSONOf].
+func SubJSONOf(expectedJSON any, params ...any) TestDeep {
 	m := &tdMapJSON{
 		tdMap: tdMap{
 			tdExpectedType: tdExpectedType{
 				base:         newBase(3),
-				expectedType: reflect.TypeOf((map[string]interface{})(nil)),
+				expectedType: reflect.TypeOf((map[string]any)(nil)),
 			},
 			kind: subMap,
 		},
@@ -878,7 +1018,7 @@ func SubJSONOf(expectedJSON interface{}, params ...interface{}) TestDeep {
 		return m
 	}
 
-	_, ok := v.(map[string]interface{})
+	_, ok := v.(map[string]any)
 	if !ok {
 		m.err = ctxerr.OpBad("SubJSONOf", "SubJSONOf() only accepts JSON objects {…}")
 		return m
@@ -895,56 +1035,57 @@ func SubJSONOf(expectedJSON interface{}, params ...interface{}) TestDeep {
 // input(SuperJSONOf): map,struct,ptr(ptr on map/struct)
 
 // SuperJSONOf operator allows to compare the JSON representation of
-// data against "expectedJSON". Unlike JSON operator, marshaled data
-// must be a JSON object/map (aka {…}). "expectedJSON" can be a:
+// data against expectedJSON. Unlike JSON operator, marshaled data
+// must be a JSON object/map (aka {…}). expectedJSON can be a:
 //
 //   - string containing JSON data like `{"fullname":"Bob","age":42}`
 //   - string containing a JSON filename, ending with ".json" (its
-//     content is ioutil.ReadFile before unmarshaling)
+//     content is [os.ReadFile] before unmarshaling)
 //   - []byte containing JSON data
-//   - io.Reader stream containing JSON data (is ioutil.ReadAll before
+//   - [encoding/json.RawMessage] containing JSON data
+//   - [io.Reader] stream containing JSON data (is [io.ReadAll] before
 //     unmarshaling)
 //
-// JSON data contained in "expectedJSON" must be a JSON object/map
+// JSON data contained in expectedJSON must be a JSON object/map
 // (aka {…}) too. During a match, each expected entry should match in
 // the compared map. But some entries in the compared map may not be
 // expected.
 //
-//   type MyStruct struct {
-//     Name string `json:"name"`
-//     Age  int    `json:"age"`
-//     City string `json:"city"`
-//   }
-//   got := MyStruct{
-//     Name: "Bob",
-//     Age:  42,
-//     City: "TestCity",
-//   }
-//   td.Cmp(t, got, td.SuperJSONOf(`{"name": "Bob", "age": 42}`))  // succeeds
-//   td.Cmp(t, got, td.SuperJSONOf(`{"name": "Bob", "zip": 666}`)) // fails, miss "zip"
+//	type MyStruct struct {
+//	  Name string `json:"name"`
+//	  Age  int    `json:"age"`
+//	  City string `json:"city"`
+//	}
+//	got := MyStruct{
+//	  Name: "Bob",
+//	  Age:  42,
+//	  City: "TestCity",
+//	}
+//	td.Cmp(t, got, td.SuperJSONOf(`{"name": "Bob", "age": 42}`))  // succeeds
+//	td.Cmp(t, got, td.SuperJSONOf(`{"name": "Bob", "zip": 666}`)) // fails, miss "zip"
 //
-// "expectedJSON" JSON value can contain placeholders. The "params"
-// are for any placeholder parameters in "expectedJSON". "params" can
-// contain TestDeep operators as well as raw values. A placeholder can
-// be numeric like $2 or named like $name and always references an
-// item in "params".
+// expectedJSON JSON value can contain placeholders. The params are
+// for any placeholder parameters in expectedJSON. params can contain
+// [TestDeep] operators as well as raw values. A placeholder can be
+// numeric like $2 or named like $name and always references an item
+// in params.
 //
 // Numeric placeholders reference the n'th "operators" item (starting
-// at 1). Named placeholders are used with Tag operator as follows:
+// at 1). Named placeholders are used with [Tag] operator as follows:
 //
-//   td.Cmp(t, gotValue,
-//     SuperJSONOf(`{"fullname": $name, "age": $2, "gender": $3}`,
-//       td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
-//       td.Between(41, 43),                  // matches only $2
-//       "male"))                             // matches only $3
+//	td.Cmp(t, gotValue,
+//	  SuperJSONOf(`{"fullname": $name, "age": $2, "gender": $3}`,
+//	    td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
+//	    td.Between(41, 43),                  // matches only $2
+//	    "male"))                             // matches only $3
 //
 // Note that placeholders can be double-quoted as in:
 //
-//   td.Cmp(t, gotValue,
-//     td.SuperJSONOf(`{"fullname": "$name", "age": "$2", "gender": "$3"}`,
-//       td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
-//       td.Between(41, 43),                  // matches only $2
-//       "male"))                             // matches only $3
+//	td.Cmp(t, gotValue,
+//	  td.SuperJSONOf(`{"fullname": "$name", "age": "$2", "gender": "$3"}`,
+//	    td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
+//	    td.Between(41, 43),                  // matches only $2
+//	    "male"))                             // matches only $3
 //
 // It makes no difference whatever the underlying type of the replaced
 // item is (= double quoting a placeholder matching a number is not a
@@ -957,23 +1098,24 @@ func SubJSONOf(expectedJSON interface{}, params ...interface{}) TestDeep {
 // is an operator, to the type behind the operator. Allowing to do
 // things like:
 //
-//   td.Cmp(t, gotValue,
-//     td.SuperJSONOf(`{"foo":$1}`, []int{1, 2, 3, 4}))
-//   td.Cmp(t, gotValue,
-//     td.SuperJSONOf(`{"foo":$1}`, []interface{}{1, 2, td.Between(2, 4), 4}))
-//   td.Cmp(t, gotValue,
-//     td.SuperJSONOf(`{"foo":$1}`, td.Between(27, 32)))
+//	td.Cmp(t, gotValue,
+//	  td.SuperJSONOf(`{"foo":$1}`, []int{1, 2, 3, 4}))
+//	td.Cmp(t, gotValue,
+//	  td.SuperJSONOf(`{"foo":$1}`, []any{1, 2, td.Between(2, 4), 4}))
+//	td.Cmp(t, gotValue,
+//	  td.SuperJSONOf(`{"foo":$1}`, td.Between(27, 32)))
 //
 // Of course, it does this conversion only if the expected type can be
 // guessed. In the case the conversion cannot occur, data is compared
 // as is, in its freshly unmarshaled JSON form (so as bool, float64,
-// string, []interface{}, map[string]interface{} or simply nil).
+// string, []any, map[string]any or simply nil).
 //
-// Note "expectedJSON" can be a []byte, JSON filename or io.Reader:
+// Note expectedJSON can be a []byte, an [encoding/json.RawMessage], a
+// JSON filename or a [io.Reader]:
 //
-//   td.Cmp(t, gotValue, td.SuperJSONOf("file.json", td.Between(12, 34)))
-//   td.Cmp(t, gotValue, td.SuperJSONOf([]byte(`[1, $1, 3]`), td.Between(12, 34)))
-//   td.Cmp(t, gotValue, td.SuperJSONOf(osFile, td.Between(12, 34)))
+//	td.Cmp(t, gotValue, td.SuperJSONOf("file.json", td.Between(12, 34)))
+//	td.Cmp(t, gotValue, td.SuperJSONOf([]byte(`[1, $1, 3]`), td.Between(12, 34)))
+//	td.Cmp(t, gotValue, td.SuperJSONOf(osFile, td.Between(12, 34)))
 //
 // A JSON filename ends with ".json".
 //
@@ -981,32 +1123,32 @@ func SubJSONOf(expectedJSON interface{}, params ...interface{}) TestDeep {
 // just double it to escape it. Note it is only needed when the "$" is
 // the first character of a string:
 //
-//   td.Cmp(t, gotValue,
-//     td.SuperJSONOf(`{"fullname": "$name", "details": "$$info", "age": $2}`,
-//       td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
-//       td.Between(41, 43)))                 // matches only $2
+//	td.Cmp(t, gotValue,
+//	  td.SuperJSONOf(`{"fullname": "$name", "details": "$$info", "age": $2}`,
+//	    td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
+//	    td.Between(41, 43)))                 // matches only $2
 //
 // For the "details" key, the raw value "$info" is expected, no
 // placeholders are involved here.
 //
-// Note that Lax mode is automatically enabled by SuperJSONOf operator to
+// Note that [Lax] mode is automatically enabled by SuperJSONOf operator to
 // simplify numeric tests.
 //
 // Comments can be embedded in JSON data:
 //
-//   td.Cmp(t, gotValue,
-//     td.SuperJSONOf(`
-//   {
-//     // A guy properties:
-//     "fullname": "$name",  // The full name of the guy
-//     "details":  "$$info", // Literally "$info", thanks to "$" escape
-//     "age":      $2        /* The age of the guy:
-//                              - placeholder unquoted, but could be without
-//                                any change
-//                              - to demonstrate a multi-lines comment */
-//   }`,
-//       td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
-//       td.Between(41, 43)))                 // matches only $2
+//	td.Cmp(t, gotValue,
+//	  td.SuperJSONOf(`
+//	{
+//	  // A guy properties:
+//	  "fullname": "$name",  // The full name of the guy
+//	  "details":  "$$info", // Literally "$info", thanks to "$" escape
+//	  "age":      $2        /* The age of the guy:
+//	                           - placeholder unquoted, but could be without
+//	                             any change
+//	                           - to demonstrate a multi-lines comment */
+//	}`,
+//	    td.Tag("name", td.HasPrefix("Foo")), // matches $1 and $name
+//	    td.Between(41, 43)))                 // matches only $2
 //
 // Comments, like in go, have 2 forms. To quote the Go language specification:
 //   - line comments start with the character sequence // and stop at the
@@ -1014,72 +1156,137 @@ func SubJSONOf(expectedJSON interface{}, params ...interface{}) TestDeep {
 //   - multi-lines comments start with the character sequence /* and stop
 //     with the first subsequent character sequence */.
 //
-// Most operators can be directly embedded in SuperJSONOf without requiring
-// any placeholder.
+// Other JSON divergences:
+//   - ',' can precede a '}' or a ']' (as in go);
+//   - strings can contain non-escaped \n, \r and \t;
+//   - raw strings are accepted (r{raw}, r!raw!, …), see below;
+//   - int_lit & float_lit numbers as defined in go spec are accepted;
+//   - numbers can be prefixed by '+'.
 //
-//   td.Cmp(t, gotValue,
-//     td.SuperJSONOf(`
-//   {
-//     "fullname": HasPrefix("Foo"),
-//     "age":      Between(41, 43),
-//     "details":  SuperMapOf({
-//       "address": NotEmpty(),
-//       "car":     Any("Peugeot", "Tesla", "Jeep") // any of these
-//     })
-//   }`))
+// Most operators can be directly embedded in SuperJSONOf without requiring
+// any placeholder. If an operators does not take any parameter, the
+// parenthesis can be omitted.
+//
+//	td.Cmp(t, gotValue,
+//	  td.SuperJSONOf(`
+//	{
+//	  "fullname": HasPrefix("Foo"),
+//	  "age":      Between(41, 43),
+//	  "details":  SuperMapOf({
+//	    "address": NotEmpty, // () are optional when no parameters
+//	    "car":     Any("Peugeot", "Tesla", "Jeep") // any of these
+//	  })
+//	}`))
 //
 // Placeholders can be used anywhere, even in operators parameters as in:
 //
-//   td.Cmp(t, gotValue, td.SuperJSONOf(`{"fullname": HasPrefix($1)}`, "Zip"))
+//	td.Cmp(t, gotValue, td.SuperJSONOf(`{"fullname": HasPrefix($1)}`, "Zip"))
 //
 // A few notes about operators embedding:
-//   - SubMapOf and SuperMapOf take only one parameter, a JSON object;
-//   - the optional 3rd parameter of Between has to be specified as a string
+//   - [SubMapOf] and [SuperMapOf] take only one parameter, a JSON object;
+//   - the optional 3rd parameter of [Between] has to be specified as a string
 //     and can be: "[]" or "BoundsInIn" (default), "[[" or "BoundsInOut",
 //     "]]" or "BoundsOutIn", "][" or "BoundsOutOut";
-//   - not all operators are embeddable only the following are;
-//   - All, Any, ArrayEach, Bag, Between, Contains, ContainsKey, Empty, Gt,
-//     Gte, HasPrefix, HasSuffix, Ignore, JSONPointer, Keys, Len, Lt, Lte,
-//     MapEach, N, NaN, Nil, None, Not, NotAny, NotEmpty, NotNaN, NotNil,
-//     NotZero, Re, ReAll, Set, SubBagOf, SubMapOf, SubSetOf, SuperBagOf,
-//     SuperMapOf, SuperSetOf, Values and Zero.
+//   - not all operators are embeddable only the following are: [All],
+//     [Any], [ArrayEach], [Bag], [Between], [Contains],
+//     [ContainsKey], [Empty], [First], [Grep], [Gt], [Gte],
+//     [HasPrefix], [HasSuffix], [Ignore], [JSONPointer], [Keys],
+//     [Last], [Len], [Lt], [Lte], [MapEach], [N], [NaN], [Nil],
+//     [None], [Not], [NotAny], [NotEmpty], [NotNaN], [NotNil],
+//     [NotZero], [Re], [ReAll], [Set], [Sort], [Sorted], [SubBagOf],
+//     [SubMapOf], [SubSetOf], [SuperBagOf], [SuperMapOf],
+//     [SuperSetOf], [Values] and [Zero].
 //
-// Operators taking no parameters can also be directly embedded in
-// JSON data using $^OperatorName or "$^OperatorName" notation. They
-// are named shortcut operators (they predate the above operators embedding
-// but they subsist for compatibility):
+// It is also possible to embed operators in JSON strings. This way,
+// the JSON specification can be fulfilled. To avoid collision with
+// possible strings, just prefix the first operator name with
+// "$^". The previous example becomes:
 //
-//   td.Cmp(t, gotValue, td.SuperJSONOf(`{"id": $1}`, td.NotZero()))
+//	td.Cmp(t, gotValue,
+//	  td.SuperJSONOf(`
+//	{
+//	  "fullname": "$^HasPrefix(\"Foo\")",
+//	  "age":      "$^Between(41, 43)",
+//	  "details":  "$^SuperMapOf({
+//	    \"address\": NotEmpty, // () are optional when no parameters
+//	    \"car\":     Any(\"Peugeot\", \"Tesla\", \"Jeep\") // any of these
+//	  })"
+//	}`))
 //
-// can be written as:
+// As you can see, in this case, strings in strings have to be
+// escaped. Fortunately, newlines are accepted, but unfortunately they
+// are forbidden by JSON specification. To avoid too much escaping,
+// raw strings are accepted. A raw string is a "r" followed by a
+// delimiter, the corresponding delimiter closes the string. The
+// following raw strings are all the same as "foo\\bar(\"zip\")!":
+//   - r'foo\bar"zip"!'
+//   - r,foo\bar"zip"!,
+//   - r%foo\bar"zip"!%
+//   - r(foo\bar("zip")!)
+//   - r{foo\bar("zip")!}
+//   - r[foo\bar("zip")!]
+//   - r<foo\bar("zip")!>
 //
-//   td.Cmp(t, gotValue, td.SuperJSONOf(`{"id": $^NotZero}`))
+// So non-bracketing delimiters use the same character before and
+// after, but the 4 sorts of ASCII brackets (round, angle, square,
+// curly) all nest: r[x[y]z] equals "x[y]z". The end delimiter cannot
+// be escaped.
 //
-// or
+// With raw strings, the previous example becomes:
 //
-//   td.Cmp(t, gotValue, td.SuperJSONOf(`{"id": "$^NotZero"}`))
+//	td.Cmp(t, gotValue,
+//	  td.SuperJSONOf(`
+//	{
+//	  "fullname": "$^HasPrefix(r<Foo>)",
+//	  "age":      "$^Between(41, 43)",
+//	  "details":  "$^SuperMapOf({
+//	    r<address>: NotEmpty, // () are optional when no parameters
+//	    r<car>:     Any(r<Peugeot>, r<Tesla>, r<Jeep>) // any of these
+//	  })"
+//	}`))
+//
+// Note that raw strings are accepted anywhere, not only in original
+// JSON strings.
+//
+// To be complete, $^ can prefix an operator even outside a
+// string. This is accepted for compatibility purpose as the first
+// operator embedding feature used this way to embed some operators.
+//
+// So the following calls are all equivalent:
+//
+//	td.Cmp(t, gotValue, td.SuperJSONOf(`{"id": $1}`, td.NotZero()))
+//	td.Cmp(t, gotValue, td.SuperJSONOf(`{"id": NotZero}`))
+//	td.Cmp(t, gotValue, td.SuperJSONOf(`{"id": NotZero()}`))
+//	td.Cmp(t, gotValue, td.SuperJSONOf(`{"id": $^NotZero}`))
+//	td.Cmp(t, gotValue, td.SuperJSONOf(`{"id": $^NotZero()}`))
+//	td.Cmp(t, gotValue, td.SuperJSONOf(`{"id": "$^NotZero"}`))
+//	td.Cmp(t, gotValue, td.SuperJSONOf(`{"id": "$^NotZero()"}`))
 //
 // As for placeholders, there is no differences between $^NotZero and
 // "$^NotZero".
 //
-// The allowed shortcut operators follow:
-//   - Empty    → $^Empty
-//   - Ignore   → $^Ignore
-//   - NaN      → $^NaN
-//   - Nil      → $^Nil
-//   - NotEmpty → $^NotEmpty
-//   - NotNaN   → $^NotNaN
-//   - NotNil   → $^NotNil
-//   - NotZero  → $^NotZero
-//   - Zero     → $^Zero
+// Tip: when an [io.Reader] is expected to contain JSON data, it
+// cannot be tested directly, but using the [Smuggle] operator simply
+// solves the problem:
 //
-// TypeBehind method returns the map[string]interface{} type.
-func SuperJSONOf(expectedJSON interface{}, params ...interface{}) TestDeep {
+//	var body io.Reader
+//	// …
+//	td.Cmp(t, body, td.Smuggle(json.RawMessage{}, td.SuperJSONOf(`{"foo":1}`)))
+//	// or equally
+//	td.Cmp(t, body, td.Smuggle(json.RawMessage(nil), td.SuperJSONOf(`{"foo":1}`)))
+//
+// [Smuggle] reads from body into an [encoding/json.RawMessage] then
+// this buffer is unmarshaled by SuperJSONOf operator before the comparison.
+//
+// TypeBehind method returns the map[string]any type.
+//
+// See also [JSON], [JSONPointer] and [SubJSONOf].
+func SuperJSONOf(expectedJSON any, params ...any) TestDeep {
 	m := &tdMapJSON{
 		tdMap: tdMap{
 			tdExpectedType: tdExpectedType{
 				base:         newBase(3),
-				expectedType: reflect.TypeOf((map[string]interface{})(nil)),
+				expectedType: reflect.TypeOf((map[string]any)(nil)),
 			},
 			kind: superMap,
 		},
@@ -1091,7 +1298,7 @@ func SuperJSONOf(expectedJSON interface{}, params ...interface{}) TestDeep {
 		return m
 	}
 
-	_, ok := v.(map[string]interface{})
+	_, ok := v.(map[string]any)
 	if !ok {
 		m.err = ctxerr.OpBad("SuperJSONOf", "SuperJSONOf() only accepts JSON objects {…}")
 		return m

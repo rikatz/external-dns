@@ -101,9 +101,6 @@ func ShortenConfig(config *Config) {
 		if len(authInfo.Token) > 0 {
 			authInfo.Token = "REDACTED"
 		}
-		if len(authInfo.Token) > 0 {
-			authInfo.Token = "REDACTED"
-		}
 		config.AuthInfos[key] = authInfo
 	}
 	for key, cluster := range config.Clusters {

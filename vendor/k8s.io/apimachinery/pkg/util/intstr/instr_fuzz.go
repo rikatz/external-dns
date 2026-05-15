@@ -1,4 +1,4 @@
-// +build !notest
+//go:build !notest
 
 /*
 Copyright 2020 The Kubernetes Authors.

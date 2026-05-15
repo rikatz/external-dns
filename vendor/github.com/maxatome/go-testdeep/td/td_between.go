@@ -1,4 +1,4 @@
-// Copyright (c) 2018, Maxime Soulé
+// Copyright (c) 2018-2022, Maxime Soulé
 // All rights reserved.
 //
 // This source code is licensed under the BSD-style license found in the
@@ -36,18 +36,15 @@ type tdBetween struct {
 
 var _ TestDeep = &tdBetween{}
 
-// BoundsKind type qualifies the "Between" bounds.
+// BoundsKind type qualifies the [Between] bounds.
 type BoundsKind uint8
 
 const (
-	// BoundsInIn allows to match between "from" and "to" both included.
-	BoundsInIn BoundsKind = iota
-	// BoundsInOut allows to match between "from" included and "to" excluded.
-	BoundsInOut
-	// BoundsOutIn allows to match between "from" excluded and "to" included.
-	BoundsOutIn
-	// BoundsOutOut allows to match between "from" and "to" both excluded.
-	BoundsOutOut
+	_            BoundsKind = (iota - 1) & 3
+	BoundsInIn              // allows to match between "from" and "to" both included.
+	BoundsInOut             // allows to match between "from" included and "to" excluded.
+	BoundsOutIn             // allows to match between "from" excluded and "to" included.
+	BoundsOutOut            // allows to match between "from" and "to" both excluded.
 )
 
 type tdBetweenTime struct {
@@ -58,37 +55,52 @@ type tdBetweenTime struct {
 
 var _ TestDeep = &tdBetweenTime{}
 
+type tdBetweenCmp struct {
+	tdBetween
+	expectedType reflect.Type
+	cmp          func(a, b reflect.Value) int
+}
+
 // summary(Between): checks that a number, string or time.Time is
 // between two bounds
 // input(Between): str,int,float,cplx(todo),struct(time.Time)
 
-// Between operator checks that data is between "from" and
-// "to". "from" and "to" can be any numeric, string or time.Time (or
-// assignable) value. "from" and "to" must be the same kind as the
-// compared value if numeric, and the same type if string or time.Time (or
-// assignable). "bounds" allows to specify whether bounds are included
-// or not:
-//   - BoundsInIn (default): between "from" and "to" both included
-//   - BoundsInOut: between "from" included and "to" excluded
-//   - BoundsOutIn: between "from" excluded and "to" included
-//   - BoundsOutOut: between "from" and "to" both excluded
+// Between operator checks that data is between from and
+// to. from and to can be any numeric, string, [time.Time] (or
+// assignable) value or implement at least one of the two following
+// methods:
 //
-// If "bounds" is missing, it defaults to BoundsInIn.
+//	func (a T) Less(b T) bool   // returns true if a < b
+//	func (a T) Compare(b T) int // returns -1 if a < b, 1 if a > b, 0 if a == b
 //
-//   tc.Cmp(t, 17, td.Between(17, 20))               // succeeds, BoundsInIn by default
-//   tc.Cmp(t, 17, td.Between(10, 17, BoundsInOut))  // fails
-//   tc.Cmp(t, 17, td.Between(10, 17, BoundsOutIn))  // succeeds
-//   tc.Cmp(t, 17, td.Between(17, 20, BoundsOutOut)) // fails
+// from and to must be the same type as the compared value, except
+// if BeLax config flag is true. [time.Duration] type is accepted as
+// to when from is [time.Time] or convertible. bounds allows to
+// specify whether bounds are included or not:
+//   - [BoundsInIn] (default): between from and to both included
+//   - [BoundsInOut]: between from included and to excluded
+//   - [BoundsOutIn]: between from excluded and to included
+//   - [BoundsOutOut]: between from and to both excluded
 //
-// TypeBehind method returns the reflect.Type of "from" (same as the "to" one.)
-func Between(from, to interface{}, bounds ...BoundsKind) TestDeep {
+// If bounds is missing, it defaults to [BoundsInIn].
+//
+//	tc.Cmp(t, 17, td.Between(17, 20))               // succeeds, BoundsInIn by default
+//	tc.Cmp(t, 17, td.Between(10, 17, BoundsInOut))  // fails
+//	tc.Cmp(t, 17, td.Between(10, 17, BoundsOutIn))  // succeeds
+//	tc.Cmp(t, 17, td.Between(17, 20, BoundsOutOut)) // fails
+//	tc.Cmp(t,                                       // succeeds
+//	  netip.MustParse("127.0.0.1"),
+//	  td.Between(netip.MustParse("127.0.0.0"), netip.MustParse("127.255.255.255")))
+//
+// TypeBehind method returns the [reflect.Type] of from.
+func Between(from, to any, bounds ...BoundsKind) TestDeep {
 	b := tdBetween{
 		base:        newBase(3),
 		expectedMin: reflect.ValueOf(from),
 		expectedMax: reflect.ValueOf(to),
 	}
 
-	const usage = "(NUM|STRING|TIME, NUM|STRING|TIME[, BOUNDS_KIND])"
+	const usage = "(NUM|STRING|TIME, NUM|STRING|TIME/DURATION[, BOUNDS_KIND])"
 
 	if len(bounds) > 0 {
 		if len(bounds) > 1 {
@@ -112,21 +124,61 @@ func Between(from, to interface{}, bounds ...BoundsKind) TestDeep {
 		b.maxBound = boundIn
 	}
 
-	if b.expectedMax.Type() != b.expectedMin.Type() {
+	if b.expectedMax.Type() == b.expectedMin.Type() {
+		return b.initBetween(usage)
+	}
+
+	// Special case for (TIME, DURATION)
+	ok, convertible := types.IsTypeOrConvertible(b.expectedMin, types.Time)
+	if ok {
+		if d, ok := to.(time.Duration); ok {
+			if convertible {
+				b.expectedMax = reflect.ValueOf(
+					b.expectedMin.
+						Convert(types.Time).
+						Interface().(time.Time).
+						Add(d)).
+					Convert(b.expectedMin.Type())
+			} else {
+				b.expectedMax = reflect.ValueOf(from.(time.Time).Add(d))
+			}
+			return b.initBetween(usage)
+		}
 		b.err = ctxerr.OpBad("Between",
-			"Between(FROM, TO): FROM and TO must have the same type: %s ≠ %s",
+			"Between(FROM, TO): when FROM type is %[1]s, TO must have the same type or time.Duration: %[2]s ≠ %[1]s|time.Duration",
 			b.expectedMin.Type(),
 			b.expectedMax.Type(),
 		)
 		return &b
 	}
 
-	return b.initBetween(usage)
+	b.err = ctxerr.OpBad("Between",
+		"Between(FROM, TO): FROM and TO must have the same type: %s ≠ %s",
+		b.expectedMin.Type(),
+		b.expectedMax.Type(),
+	)
+	return &b
 }
 
 func (b *tdBetween) initBetween(usage string) TestDeep {
 	if !b.expectedMax.IsValid() {
 		b.expectedMax = b.expectedMin
+	}
+
+	// Is any of:
+	// (T) Compare(T) int
+	// or
+	// (T) Less(T) bool
+	// available?
+	if cmp := types.NewOrder(b.expectedMin.Type()); cmp != nil {
+		if order := cmp(b.expectedMin, b.expectedMax); order > 0 {
+			b.expectedMin, b.expectedMax = b.expectedMax, b.expectedMin
+		}
+		return &tdBetweenCmp{
+			tdBetween:    *b,
+			expectedType: b.expectedMin.Type(),
+			cmp:          cmp,
+		}
 	}
 
 	switch b.expectedMin.Kind() {
@@ -155,26 +207,23 @@ func (b *tdBetween) initBetween(usage string) TestDeep {
 		return b
 
 	case reflect.Struct:
-		var bt tdBetweenTime
-		if b.expectedMin.Type() == types.Time { //nolint: gocritic
-			bt = tdBetweenTime{
-				tdBetween:    *b,
-				expectedType: types.Time,
-			}
-		} else if b.expectedMin.Type().ConvertibleTo(types.Time) {
-			bt = tdBetweenTime{
-				tdBetween:    *b,
-				expectedType: b.expectedMin.Type(),
-				mustConvert:  true,
-			}
-			bt.expectedMin = b.expectedMin.Convert(types.Time)
-			bt.expectedMax = b.expectedMax.Convert(types.Time)
-		} else {
+		ok, convertible := types.IsTypeOrConvertible(b.expectedMin, types.Time)
+		if !ok {
 			break
 		}
 
-		if bt.expectedMin.Interface().(time.Time).After(
-			bt.expectedMax.Interface().(time.Time)) {
+		bt := tdBetweenTime{
+			tdBetween:    *b,
+			expectedType: b.expectedMin.Type(),
+			mustConvert:  convertible,
+		}
+		if convertible {
+			bt.expectedMin = b.expectedMin.Convert(types.Time)
+			bt.expectedMax = b.expectedMax.Convert(types.Time)
+		}
+
+		if bt.expectedMin.Interface().(time.Time).
+			After(bt.expectedMax.Interface().(time.Time)) {
 			bt.expectedMin, bt.expectedMax = bt.expectedMax, bt.expectedMin
 		}
 
@@ -245,15 +294,16 @@ func (b *tdBetween) nFloat(tolerance reflect.Value) {
 // summary(N): compares a number with a tolerance value
 // input(N): int,float,cplx(todo)
 
-// N operator compares a numeric data against "num" ± "tolerance". If
-// "tolerance" is missing, it defaults to 0. "num" and "tolerance"
-// must be the same kind as the compared value.
+// N operator compares a numeric data against num ± tolerance. If
+// tolerance is missing, it defaults to 0. num and tolerance
+// must be the same type as the compared value, except if BeLax config
+// flag is true.
 //
-//   td.Cmp(t, 12.2, td.N(12., 0.3)) // succeeds
-//   td.Cmp(t, 12.2, td.N(12., 0.1)) // fails
+//	td.Cmp(t, 12.2, td.N(12., 0.3)) // succeeds
+//	td.Cmp(t, 12.2, td.N(12., 0.1)) // fails
 //
-// TypeBehind method returns the reflect.Type of "num".
-func N(num interface{}, tolerance ...interface{}) TestDeep {
+// TypeBehind method returns the [reflect.Type] of num.
+func N(num any, tolerance ...any) TestDeep {
 	n := tdBetween{
 		base:        newBase(3),
 		expectedMin: reflect.ValueOf(num),
@@ -309,17 +359,22 @@ func N(num interface{}, tolerance ...interface{}) TestDeep {
 // input(Gt): str,int,float,cplx(todo),struct(time.Time)
 
 // Gt operator checks that data is greater than
-// "minExpectedValue". "minExpectedValue" can be any numeric or
-// time.Time (or assignable) value. "minExpectedValue" must be the
-// same kind as the compared value if numeric, and the same type if
-// time.Time (or assignable).
+// minExpectedValue. minExpectedValue can be any numeric, string,
+// [time.Time] (or assignable) value or implements at least one of the
+// two following methods:
 //
-//   td.Cmp(t, 17, td.Gt(15))
-//   before := time.Now()
-//   td.Cmp(t, time.Now(), td.Gt(before))
+//	func (a T) Less(b T) bool   // returns true if a < b
+//	func (a T) Compare(b T) int // returns -1 if a < b, 1 if a > b, 0 if a == b
 //
-// TypeBehind method returns the reflect.Type of "minExpectedValue".
-func Gt(minExpectedValue interface{}) TestDeep {
+// minExpectedValue must be the same type as the compared value,
+// except if BeLax config flag is true.
+//
+//	td.Cmp(t, 17, td.Gt(15))
+//	before := time.Now()
+//	td.Cmp(t, time.Now(), td.Gt(before))
+//
+// TypeBehind method returns the [reflect.Type] of minExpectedValue.
+func Gt(minExpectedValue any) TestDeep {
 	b := &tdBetween{
 		base:        newBase(3),
 		expectedMin: reflect.ValueOf(minExpectedValue),
@@ -333,17 +388,22 @@ func Gt(minExpectedValue interface{}) TestDeep {
 // input(Gte): str,int,float,cplx(todo),struct(time.Time)
 
 // Gte operator checks that data is greater or equal than
-// "minExpectedValue". "minExpectedValue" can be any numeric or
-// time.Time (or assignable) value. "minExpectedValue" must be the
-// same kind as the compared value if numeric, and the same type if
-// time.Time (or assignable).
+// minExpectedValue. minExpectedValue can be any numeric, string,
+// [time.Time] (or assignable) value or implements at least one of the
+// two following methods:
 //
-//   td.Cmp(t, 17, td.Gte(17))
-//   before := time.Now()
-//   td.Cmp(t, time.Now(), td.Gte(before))
+//	func (a T) Less(b T) bool   // returns true if a < b
+//	func (a T) Compare(b T) int // returns -1 if a < b, 1 if a > b, 0 if a == b
 //
-// TypeBehind method returns the reflect.Type of "minExpectedValue".
-func Gte(minExpectedValue interface{}) TestDeep {
+// minExpectedValue must be the same type as the compared value,
+// except if BeLax config flag is true.
+//
+//	td.Cmp(t, 17, td.Gte(17))
+//	before := time.Now()
+//	td.Cmp(t, time.Now(), td.Gte(before))
+//
+// TypeBehind method returns the [reflect.Type] of minExpectedValue.
+func Gte(minExpectedValue any) TestDeep {
 	b := &tdBetween{
 		base:        newBase(3),
 		expectedMin: reflect.ValueOf(minExpectedValue),
@@ -357,17 +417,22 @@ func Gte(minExpectedValue interface{}) TestDeep {
 // input(Lt): str,int,float,cplx(todo),struct(time.Time)
 
 // Lt operator checks that data is lesser than
-// "maxExpectedValue". "maxExpectedValue" can be any numeric or
-// time.Time (or assignable) value. "maxExpectedValue" must be the
-// same kind as the compared value if numeric, and the same type if
-// time.Time (or assignable).
+// maxExpectedValue. maxExpectedValue can be any numeric, string,
+// [time.Time] (or assignable) value or implements at least one of the
+// two following methods:
 //
-//   td.Cmp(t, 17, td.Lt(19))
-//   before := time.Now()
-//   td.Cmp(t, before, td.Lt(time.Now()))
+//	func (a T) Less(b T) bool   // returns true if a < b
+//	func (a T) Compare(b T) int // returns -1 if a < b, 1 if a > b, 0 if a == b
 //
-// TypeBehind method returns the reflect.Type of "maxExpectedValue".
-func Lt(maxExpectedValue interface{}) TestDeep {
+// maxExpectedValue must be the same type as the compared value,
+// except if BeLax config flag is true.
+//
+//	td.Cmp(t, 17, td.Lt(19))
+//	before := time.Now()
+//	td.Cmp(t, before, td.Lt(time.Now()))
+//
+// TypeBehind method returns the [reflect.Type] of maxExpectedValue.
+func Lt(maxExpectedValue any) TestDeep {
 	b := &tdBetween{
 		base:        newBase(3),
 		expectedMin: reflect.ValueOf(maxExpectedValue),
@@ -381,17 +446,22 @@ func Lt(maxExpectedValue interface{}) TestDeep {
 // input(Lte): str,int,float,cplx(todo),struct(time.Time)
 
 // Lte operator checks that data is lesser or equal than
-// "maxExpectedValue". "maxExpectedValue" can be any numeric or
-// time.Time (or assignable) value. "maxExpectedValue" must be the
-// same kind as the compared value if numeric, and the same type if
-// time.Time (or assignable).
+// maxExpectedValue. maxExpectedValue can be any numeric, string,
+// [time.Time] (or assignable) value or implements at least one of the
+// two following methods:
 //
-//   td.Cmp(t, 17, td.Lte(17))
-//   before := time.Now()
-//   td.Cmp(t, before, td.Lt(time.Now()))
+//	func (a T) Less(b T) bool   // returns true if a < b
+//	func (a T) Compare(b T) int // returns -1 if a < b, 1 if a > b, 0 if a == b
 //
-// TypeBehind method returns the reflect.Type of "maxExpectedValue".
-func Lte(maxExpectedValue interface{}) TestDeep {
+// maxExpectedValue must be the same type as the compared value,
+// except if BeLax config flag is true.
+//
+//	td.Cmp(t, 17, td.Lte(17))
+//	before := time.Now()
+//	td.Cmp(t, before, td.Lt(time.Now()))
+//
+// TypeBehind method returns the [reflect.Type] of maxExpectedValue.
+func Lte(maxExpectedValue any) TestDeep {
 	b := &tdBetween{
 		base:        newBase(3),
 		expectedMin: reflect.ValueOf(maxExpectedValue),
@@ -494,17 +564,16 @@ func (b *tdBetween) Match(ctx ctxerr.Context, got reflect.Value) *ctxerr.Error {
 	}
 
 	if got.Type() != b.expectedMin.Type() {
-		if ctx.BeLax && b.expectedMin.Type().ConvertibleTo(got.Type()) {
-			nb := *b
-			nb.expectedMin = b.expectedMin.Convert(got.Type())
-			nb.expectedMax = b.expectedMax.Convert(got.Type())
-			b = &nb
-		} else {
+		if !ctx.BeLax || !types.IsConvertible(b.expectedMin, got.Type()) {
 			if ctx.BooleanError {
 				return ctxerr.BooleanError
 			}
 			return ctx.CollectError(ctxerr.TypeMismatch(got.Type(), b.expectedMin.Type()))
 		}
+		nb := *b
+		nb.expectedMin = b.expectedMin.Convert(got.Type())
+		nb.expectedMax = b.expectedMax.Convert(got.Type())
+		b = &nb
 	}
 
 	var ok bool
@@ -531,16 +600,9 @@ func (b *tdBetween) Match(ctx ctxerr.Context, got reflect.Value) *ctxerr.Error {
 		return ctxerr.BooleanError
 	}
 
-	var gotStr types.RawString
-	if got.Kind() == reflect.String {
-		gotStr = types.RawString(util.ToString(got))
-	} else {
-		gotStr = types.RawString(fmt.Sprintf("%v", got))
-	}
-
 	return ctx.CollectError(&ctxerr.Error{
 		Message:  "values differ",
-		Got:      gotStr,
+		Got:      got,
 		Expected: types.RawString(b.String()),
 	})
 }
@@ -551,49 +613,33 @@ func (b *tdBetween) String() string {
 	}
 
 	var (
-		min, max       interface{}
+		min, max       any
 		minStr, maxStr string
 	)
 
 	if b.minBound != boundNone {
 		min = b.expectedMin.Interface()
-
-		// We want strings be double-quoted
-		if b.expectedMin.Kind() == reflect.String {
-			minStr = util.ToString(min)
-		} else {
-			minStr = fmt.Sprintf("%v", min)
-		}
+		minStr = util.ToString(min)
 	}
 	if b.maxBound != boundNone {
 		max = b.expectedMax.Interface()
-
-		// We want strings be double-quoted
-		if b.expectedMax.Kind() == reflect.String {
-			maxStr = util.ToString(max)
-		} else {
-			maxStr = fmt.Sprintf("%v", max)
-		}
-	}
-
-	if min == max {
-		return minStr
+		maxStr = util.ToString(max)
 	}
 
 	if min != nil {
 		if max != nil {
-			return fmt.Sprintf("%v %c got %c %v",
+			return fmt.Sprintf("%s %c got %c %s",
 				minStr,
 				util.TernRune(b.minBound == boundIn, '≤', '<'),
 				util.TernRune(b.maxBound == boundIn, '≤', '<'),
 				maxStr)
 		}
 
-		return fmt.Sprintf("%c %v",
+		return fmt.Sprintf("%c %s",
 			util.TernRune(b.minBound == boundIn, '≥', '>'), minStr)
 	}
 
-	return fmt.Sprintf("%c %v",
+	return fmt.Sprintf("%c %s",
 		util.TernRune(b.maxBound == boundIn, '≤', '<'), maxStr)
 }
 
@@ -611,14 +657,13 @@ func (b *tdBetweenTime) Match(ctx ctxerr.Context, got reflect.Value) *ctxerr.Err
 	// built, there is never an error
 
 	if got.Type() != b.expectedType {
-		if ctx.BeLax && got.Type().ConvertibleTo(b.expectedType) {
-			got = got.Convert(b.expectedType)
-		} else {
+		if !ctx.BeLax || !types.IsConvertible(got, b.expectedType) {
 			if ctx.BooleanError {
 				return ctxerr.BooleanError
 			}
 			return ctx.CollectError(ctxerr.TypeMismatch(got.Type(), b.expectedType))
 		}
+		got = got.Convert(b.expectedType)
 	}
 
 	cmpGot, err := getTime(ctx, got, b.mustConvert)
@@ -658,13 +703,71 @@ func (b *tdBetweenTime) Match(ctx ctxerr.Context, got reflect.Value) *ctxerr.Err
 	}
 	return ctx.CollectError(&ctxerr.Error{
 		Message:  "values differ",
-		Got:      types.RawString(fmt.Sprintf("%v", got.Interface())),
+		Got:      got,
 		Expected: types.RawString(b.String()),
 	})
 }
 
 func (b *tdBetweenTime) TypeBehind() reflect.Type {
 	// b.err != nil is not possible here, as when a *tdBetweenTime is
+	// built, there is never an error
+	return b.expectedType
+}
+
+var _ TestDeep = &tdBetweenCmp{}
+
+func (b *tdBetweenCmp) Match(ctx ctxerr.Context, got reflect.Value) *ctxerr.Error {
+	// b.err != nil is not possible here, as when a *tdBetweenCmp is
+	// built, there is never an error
+
+	if got.Type() != b.expectedType {
+		if ctx.BeLax && types.IsConvertible(got, b.expectedType) {
+			got = got.Convert(b.expectedType)
+		} else {
+			if ctx.BooleanError {
+				return ctxerr.BooleanError
+			}
+			return ctx.CollectError(ctxerr.TypeMismatch(got.Type(), b.expectedType))
+		}
+	}
+
+	var ok bool
+	if b.minBound != boundNone {
+		order := b.cmp(got, b.expectedMin)
+		if b.minBound == boundIn {
+			ok = order >= 0
+		} else {
+			ok = order > 0
+		}
+	} else {
+		ok = true
+	}
+
+	if ok && b.maxBound != boundNone {
+		order := b.cmp(got, b.expectedMax)
+		if b.maxBound == boundIn {
+			ok = order <= 0
+		} else {
+			ok = order < 0
+		}
+	}
+
+	if ok {
+		return nil
+	}
+
+	if ctx.BooleanError {
+		return ctxerr.BooleanError
+	}
+	return ctx.CollectError(&ctxerr.Error{
+		Message:  "values differ",
+		Got:      got,
+		Expected: types.RawString(b.String()),
+	})
+}
+
+func (b *tdBetweenCmp) TypeBehind() reflect.Type {
+	// b.err != nil is not possible here, as when a *tdBetweenCmp is
 	// built, there is never an error
 	return b.expectedType
 }

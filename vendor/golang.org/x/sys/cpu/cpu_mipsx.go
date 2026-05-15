@@ -2,13 +2,10 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-//go:build appengine
-// +build appengine
+//go:build mips || mipsle
 
-package internal
+package cpu
 
-import "google.golang.org/appengine/urlfetch"
+const cacheLineSize = 32
 
-func init() {
-	appengineClientHook = urlfetch.Client
-}
+func initOptions() {}

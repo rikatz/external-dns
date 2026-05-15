@@ -1,4 +1,4 @@
-// Copyright (c) 2018-2022, Maxime Soulé
+// Copyright (c) 2018-2025, Maxime Soulé
 // All rights reserved.
 //
 // This source code is licensed under the BSD-style license found in the
@@ -55,6 +55,10 @@ func (t *T) Any(got any, expectedValues []any, args ...any) bool {
 //	t.Cmp(got, td.Array(model, expectedEntries), args...)
 //
 // See [Array] for details.
+//
+// [Array] optional parameter expectedEntries is here mandatory.
+// nil value should be passed to mimic its absence in
+// original [Array] call.
 //
 // Returns true if the test is OK, false if it fails.
 //
@@ -225,6 +229,63 @@ func (t *T) Empty(got any, args ...any) bool {
 	return t.Cmp(got, Empty(), args...)
 }
 
+// CmpErrorIs is a shortcut for:
+//
+//	t.Cmp(got, td.ErrorIs(expectedError), args...)
+//
+// See [ErrorIs] for details.
+//
+// Returns true if the test is OK, false if it fails.
+//
+// args... are optional and allow to name the test. This name is
+// used in case of failure to qualify the test. If len(args) > 1 and
+// the first item of args is a string and contains a '%' rune then
+// [fmt.Fprintf] is used to compose the name, else args are passed to
+// [fmt.Fprint]. Do not forget it is the name of the test, not the
+// reason of a potential failure.
+func (t *T) CmpErrorIs(got, expectedError any, args ...any) bool {
+	t.Helper()
+	return t.Cmp(got, ErrorIs(expectedError), args...)
+}
+
+// First is a shortcut for:
+//
+//	t.Cmp(got, td.First(filter, expectedValue), args...)
+//
+// See [First] for details.
+//
+// Returns true if the test is OK, false if it fails.
+//
+// args... are optional and allow to name the test. This name is
+// used in case of failure to qualify the test. If len(args) > 1 and
+// the first item of args is a string and contains a '%' rune then
+// [fmt.Fprintf] is used to compose the name, else args are passed to
+// [fmt.Fprint]. Do not forget it is the name of the test, not the
+// reason of a potential failure.
+func (t *T) First(got, filter, expectedValue any, args ...any) bool {
+	t.Helper()
+	return t.Cmp(got, First(filter, expectedValue), args...)
+}
+
+// Grep is a shortcut for:
+//
+//	t.Cmp(got, td.Grep(filter, expectedValue), args...)
+//
+// See [Grep] for details.
+//
+// Returns true if the test is OK, false if it fails.
+//
+// args... are optional and allow to name the test. This name is
+// used in case of failure to qualify the test. If len(args) > 1 and
+// the first item of args is a string and contains a '%' rune then
+// [fmt.Fprintf] is used to compose the name, else args are passed to
+// [fmt.Fprint]. Do not forget it is the name of the test, not the
+// reason of a potential failure.
+func (t *T) Grep(got, filter, expectedValue any, args ...any) bool {
+	t.Helper()
+	return t.Cmp(got, Grep(filter, expectedValue), args...)
+}
+
 // Gt is a shortcut for:
 //
 //	t.Cmp(got, td.Gt(minExpectedValue), args...)
@@ -377,6 +438,25 @@ func (t *T) Keys(got, val any, args ...any) bool {
 	return t.Cmp(got, Keys(val), args...)
 }
 
+// Last is a shortcut for:
+//
+//	t.Cmp(got, td.Last(filter, expectedValue), args...)
+//
+// See [Last] for details.
+//
+// Returns true if the test is OK, false if it fails.
+//
+// args... are optional and allow to name the test. This name is
+// used in case of failure to qualify the test. If len(args) > 1 and
+// the first item of args is a string and contains a '%' rune then
+// [fmt.Fprintf] is used to compose the name, else args are passed to
+// [fmt.Fprint]. Do not forget it is the name of the test, not the
+// reason of a potential failure.
+func (t *T) Last(got, filter, expectedValue any, args ...any) bool {
+	t.Helper()
+	return t.Cmp(got, Last(filter, expectedValue), args...)
+}
+
 // CmpLax is a shortcut for:
 //
 //	t.Cmp(got, td.Lax(expectedValue), args...)
@@ -413,6 +493,25 @@ func (t *T) CmpLax(got, expectedValue any, args ...any) bool {
 func (t *T) Len(got, expectedLen any, args ...any) bool {
 	t.Helper()
 	return t.Cmp(got, Len(expectedLen), args...)
+}
+
+// List is a shortcut for:
+//
+//	t.Cmp(got, td.List(expectedValues...), args...)
+//
+// See [List] for details.
+//
+// Returns true if the test is OK, false if it fails.
+//
+// args... are optional and allow to name the test. This name is
+// used in case of failure to qualify the test. If len(args) > 1 and
+// the first item of args is a string and contains a '%' rune then
+// [fmt.Fprintf] is used to compose the name, else args are passed to
+// [fmt.Fprint]. Do not forget it is the name of the test, not the
+// reason of a potential failure.
+func (t *T) List(got any, expectedValues []any, args ...any) bool {
+	t.Helper()
+	return t.Cmp(got, List(expectedValues...), args...)
 }
 
 // Lt is a shortcut for:
@@ -458,6 +557,10 @@ func (t *T) Lte(got, maxExpectedValue any, args ...any) bool {
 //	t.Cmp(got, td.Map(model, expectedEntries), args...)
 //
 // See [Map] for details.
+//
+// [Map] optional parameter expectedEntries is here mandatory.
+// nil value should be passed to mimic its absence in
+// original [Map] call.
 //
 // Returns true if the test is OK, false if it fails.
 //
@@ -765,6 +868,29 @@ func (t *T) ReAll(got, reg, capture any, args ...any) bool {
 	return t.Cmp(got, ReAll(reg, capture), args...)
 }
 
+// Recv is a shortcut for:
+//
+//	t.Cmp(got, td.Recv(expectedValue, timeout), args...)
+//
+// See [Recv] for details.
+//
+// [Recv] optional parameter timeout is here mandatory.
+// 0 value should be passed to mimic its absence in
+// original [Recv] call.
+//
+// Returns true if the test is OK, false if it fails.
+//
+// args... are optional and allow to name the test. This name is
+// used in case of failure to qualify the test. If len(args) > 1 and
+// the first item of args is a string and contains a '%' rune then
+// [fmt.Fprintf] is used to compose the name, else args are passed to
+// [fmt.Fprint]. Do not forget it is the name of the test, not the
+// reason of a potential failure.
+func (t *T) Recv(got, expectedValue any, timeout time.Duration, args ...any) bool {
+	t.Helper()
+	return t.Cmp(got, Recv(expectedValue, timeout), args...)
+}
+
 // Set is a shortcut for:
 //
 //	t.Cmp(got, td.Set(expectedItems...), args...)
@@ -809,6 +935,10 @@ func (t *T) Shallow(got, expectedPtr any, args ...any) bool {
 //
 // See [Slice] for details.
 //
+// [Slice] optional parameter expectedEntries is here mandatory.
+// nil value should be passed to mimic its absence in
+// original [Slice] call.
+//
 // Returns true if the test is OK, false if it fails.
 //
 // args... are optional and allow to name the test. This name is
@@ -839,6 +969,48 @@ func (t *T) Slice(got, model any, expectedEntries ArrayEntries, args ...any) boo
 func (t *T) Smuggle(got, fn, expectedValue any, args ...any) bool {
 	t.Helper()
 	return t.Cmp(got, Smuggle(fn, expectedValue), args...)
+}
+
+// Sort is a shortcut for:
+//
+//	t.Cmp(got, td.Sort(how, expectedValue), args...)
+//
+// See [Sort] for details.
+//
+// Returns true if the test is OK, false if it fails.
+//
+// args... are optional and allow to name the test. This name is
+// used in case of failure to qualify the test. If len(args) > 1 and
+// the first item of args is a string and contains a '%' rune then
+// [fmt.Fprintf] is used to compose the name, else args are passed to
+// [fmt.Fprint]. Do not forget it is the name of the test, not the
+// reason of a potential failure.
+func (t *T) Sort(got, how, expectedValue any, args ...any) bool {
+	t.Helper()
+	return t.Cmp(got, Sort(how, expectedValue), args...)
+}
+
+// Sorted is a shortcut for:
+//
+//	t.Cmp(got, td.Sorted(how), args...)
+//
+// See [Sorted] for details.
+//
+// [Sorted] optional parameter how is here mandatory.
+// nil value should be passed to mimic its absence in
+// original [Sorted] call.
+//
+// Returns true if the test is OK, false if it fails.
+//
+// args... are optional and allow to name the test. This name is
+// used in case of failure to qualify the test. If len(args) > 1 and
+// the first item of args is a string and contains a '%' rune then
+// [fmt.Fprintf] is used to compose the name, else args are passed to
+// [fmt.Fprint]. Do not forget it is the name of the test, not the
+// reason of a potential failure.
+func (t *T) Sorted(got, how any, args ...any) bool {
+	t.Helper()
+	return t.Cmp(got, Sorted(how), args...)
 }
 
 // SStruct is a shortcut for:
@@ -950,6 +1122,10 @@ func (t *T) SubJSONOf(got, expectedJSON any, params []any, args ...any) bool {
 //
 // See [SubMapOf] for details.
 //
+// [SubMapOf] optional parameter expectedEntries is here mandatory.
+// nil value should be passed to mimic its absence in
+// original [SubMapOf] call.
+//
 // Returns true if the test is OK, false if it fails.
 //
 // args... are optional and allow to name the test. This name is
@@ -1026,6 +1202,10 @@ func (t *T) SuperJSONOf(got, expectedJSON any, params []any, args ...any) bool {
 //
 // See [SuperMapOf] for details.
 //
+// [SuperMapOf] optional parameter expectedEntries is here mandatory.
+// nil value should be passed to mimic its absence in
+// original [SuperMapOf] call.
+//
 // Returns true if the test is OK, false if it fails.
 //
 // args... are optional and allow to name the test. This name is
@@ -1063,6 +1243,10 @@ func (t *T) SuperSetOf(got any, expectedItems []any, args ...any) bool {
 //	t.Cmp(got, td.SuperSliceOf(model, expectedEntries), args...)
 //
 // See [SuperSliceOf] for details.
+//
+// [SuperSliceOf] optional parameter expectedEntries is here mandatory.
+// nil value should be passed to mimic its absence in
+// original [SuperSliceOf] call.
 //
 // Returns true if the test is OK, false if it fails.
 //

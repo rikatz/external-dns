@@ -9,112 +9,150 @@ import (
 )
 
 type Account struct {
-	BackgroundColor    *string          `json:"backgroundColor"`
-	BillingCustomerID  *string          `json:"billingCustomerId"`
-	DomainMappings     []*DomainMapping `json:"domainMappings"`
-	Icon               *string          `json:"icon"`
-	ID                 string           `json:"id"`
-	InsertedAt         *string          `json:"insertedAt"`
-	Name               *string          `json:"name"`
-	RootUser           *User            `json:"rootUser"`
-	UpdatedAt          *string          `json:"updatedAt"`
-	WorkosConnectionID *string          `json:"workosConnectionId"`
+	ID                 string                   `json:"id"`
+	Name               *string                  `json:"name,omitempty"`
+	BillingCustomerID  *string                  `json:"billingCustomerId,omitempty"`
+	WorkosConnectionID *string                  `json:"workosConnectionId,omitempty"`
+	ClusterCount       *string                  `json:"clusterCount,omitempty"`
+	UserCount          *string                  `json:"userCount,omitempty"`
+	DelinquentAt       *string                  `json:"delinquentAt,omitempty"`
+	GrandfatheredUntil *string                  `json:"grandfatheredUntil,omitempty"`
+	BillingAddress     *Address                 `json:"billingAddress,omitempty"`
+	Trialed            *bool                    `json:"trialed,omitempty"`
+	Icon               *string                  `json:"icon,omitempty"`
+	PaymentMethods     *PaymentMethodConnection `json:"paymentMethods,omitempty"`
+	RootUser           *User                    `json:"rootUser,omitempty"`
+	DomainMappings     []*DomainMapping         `json:"domainMappings,omitempty"`
+	Subscription       *PlatformSubscription    `json:"subscription,omitempty"`
+	BackgroundColor    *string                  `json:"backgroundColor,omitempty"`
+	AvailableFeatures  *PlanFeatures            `json:"availableFeatures,omitempty"`
+	InsertedAt         *string                  `json:"insertedAt,omitempty"`
+	UpdatedAt          *string                  `json:"updatedAt,omitempty"`
 }
 
 type AccountAttributes struct {
-	DomainMappings []*DomainMappingInput `json:"domainMappings,omitempty"`
-	Icon           *string               `json:"icon,omitempty"`
 	Name           *string               `json:"name,omitempty"`
+	Icon           *string               `json:"icon,omitempty"`
+	DomainMappings []*DomainMappingInput `json:"domainMappings,omitempty"`
+	BillingAddress *AddressAttributes    `json:"billingAddress,omitempty"`
 }
 
 type ActionItem struct {
-	Link string         `json:"link"`
 	Type ActionItemType `json:"type"`
+	Link string         `json:"link"`
 }
 
 type ActionItemAttributes struct {
-	Link string         `json:"link"`
 	Type ActionItemType `json:"type"`
+	Link string         `json:"link"`
 }
 
 type Address struct {
-	City    *string `json:"city"`
-	Country *string `json:"country"`
-	Line1   *string `json:"line1"`
-	Line2   *string `json:"line2"`
-	State   *string `json:"state"`
-	Zip     *string `json:"zip"`
+	Name    *string `json:"name,omitempty"`
+	Line1   *string `json:"line1,omitempty"`
+	Line2   *string `json:"line2,omitempty"`
+	City    *string `json:"city,omitempty"`
+	State   *string `json:"state,omitempty"`
+	Country *string `json:"country,omitempty"`
+	Zip     *string `json:"zip,omitempty"`
 }
 
 type AddressAttributes struct {
-	City    string `json:"city"`
-	Country string `json:"country"`
-	Line1   string `json:"line1"`
-	Line2   string `json:"line2"`
-	State   string `json:"state"`
-	Zip     string `json:"zip"`
+	Name    *string `json:"name,omitempty"`
+	Line1   string  `json:"line1"`
+	Line2   *string `json:"line2,omitempty"`
+	City    string  `json:"city"`
+	State   *string `json:"state,omitempty"`
+	Country string  `json:"country"`
+	Zip     string  `json:"zip"`
+}
+
+type AppLink struct {
+	URL         *string `json:"url,omitempty"`
+	Description *string `json:"description,omitempty"`
+}
+
+type ApplicationComponent struct {
+	Group  *string `json:"group,omitempty"`
+	Name   *string `json:"name,omitempty"`
+	Kind   *string `json:"kind,omitempty"`
+	Status *string `json:"status,omitempty"`
+}
+
+type ApplicationInformation struct {
+	Name            string                  `json:"name"`
+	Ready           *bool                   `json:"ready,omitempty"`
+	ComponentsReady *string                 `json:"componentsReady,omitempty"`
+	Components      []*ApplicationComponent `json:"components,omitempty"`
+	Spec            *ApplicationSpec        `json:"spec,omitempty"`
+}
+
+type ApplicationSpec struct {
+	Description *string    `json:"description,omitempty"`
+	Version     *string    `json:"version,omitempty"`
+	Links       []*AppLink `json:"links,omitempty"`
 }
 
 type ApplyLock struct {
 	ID         string      `json:"id"`
-	InsertedAt *string     `json:"insertedAt"`
-	Lock       *string     `json:"lock"`
-	Owner      *User       `json:"owner"`
-	Repository *Repository `json:"repository"`
-	UpdatedAt  *string     `json:"updatedAt"`
+	Lock       *string     `json:"lock,omitempty"`
+	Repository *Repository `json:"repository,omitempty"`
+	Owner      *User       `json:"owner,omitempty"`
+	InsertedAt *string     `json:"insertedAt,omitempty"`
+	UpdatedAt  *string     `json:"updatedAt,omitempty"`
 }
 
 type Artifact struct {
-	Arch       *string           `json:"arch"`
-	Blob       *string           `json:"blob"`
-	Filesize   *int64            `json:"filesize"`
-	ID         *string           `json:"id"`
-	InsertedAt *string           `json:"insertedAt"`
-	Name       *string           `json:"name"`
-	Platform   *ArtifactPlatform `json:"platform"`
-	Readme     *string           `json:"readme"`
-	Sha        *string           `json:"sha"`
-	Type       *ArtifactType     `json:"type"`
-	UpdatedAt  *string           `json:"updatedAt"`
+	ID         *string           `json:"id,omitempty"`
+	Name       *string           `json:"name,omitempty"`
+	Readme     *string           `json:"readme,omitempty"`
+	Type       *ArtifactType     `json:"type,omitempty"`
+	Platform   *ArtifactPlatform `json:"platform,omitempty"`
+	Filesize   *int64            `json:"filesize,omitempty"`
+	Sha        *string           `json:"sha,omitempty"`
+	Arch       *string           `json:"arch,omitempty"`
+	Blob       *string           `json:"blob,omitempty"`
+	InsertedAt *string           `json:"insertedAt,omitempty"`
+	UpdatedAt  *string           `json:"updatedAt,omitempty"`
 }
 
 type ArtifactAttributes struct {
-	Arch     *string `json:"arch,omitempty"`
-	Blob     *string `json:"blob,omitempty"`
 	Name     string  `json:"name"`
-	Platform string  `json:"platform"`
 	Readme   string  `json:"readme"`
 	Type     string  `json:"type"`
+	Platform string  `json:"platform"`
+	Arch     *string `json:"arch,omitempty"`
+	Blob     *string `json:"blob,omitempty"`
 }
 
 type Audit struct {
-	Action             string              `json:"action"`
-	Actor              *User               `json:"actor"`
-	City               *string             `json:"city"`
-	Country            *string             `json:"country"`
-	Group              *Group              `json:"group"`
 	ID                 string              `json:"id"`
-	Image              *DockerImage        `json:"image"`
-	InsertedAt         *string             `json:"insertedAt"`
-	IntegrationWebhook *IntegrationWebhook `json:"integrationWebhook"`
-	IP                 *string             `json:"ip"`
-	Latitude           *string             `json:"latitude"`
-	Longitude          *string             `json:"longitude"`
-	Repository         *Repository         `json:"repository"`
-	Role               *Role               `json:"role"`
-	UpdatedAt          *string             `json:"updatedAt"`
-	User               *User               `json:"user"`
-	Version            *Version            `json:"version"`
+	Action             string              `json:"action"`
+	IP                 *string             `json:"ip,omitempty"`
+	City               *string             `json:"city,omitempty"`
+	Country            *string             `json:"country,omitempty"`
+	Latitude           *string             `json:"latitude,omitempty"`
+	Longitude          *string             `json:"longitude,omitempty"`
+	Actor              *User               `json:"actor,omitempty"`
+	Group              *Group              `json:"group,omitempty"`
+	Role               *Role               `json:"role,omitempty"`
+	User               *User               `json:"user,omitempty"`
+	IntegrationWebhook *IntegrationWebhook `json:"integrationWebhook,omitempty"`
+	Repository         *Repository         `json:"repository,omitempty"`
+	Version            *Version            `json:"version,omitempty"`
+	Image              *DockerImage        `json:"image,omitempty"`
+	InsertedAt         *string             `json:"insertedAt,omitempty"`
+	UpdatedAt          *string             `json:"updatedAt,omitempty"`
 }
 
 type AuditConnection struct {
-	Edges    []*AuditEdge `json:"edges"`
-	PageInfo PageInfo     `json:"pageInfo"`
+	PageInfo *PageInfo    `json:"pageInfo"`
+	Edges    []*AuditEdge `json:"edges,omitempty"`
 }
 
 type AuditEdge struct {
-	Cursor *string `json:"cursor"`
-	Node   *Audit  `json:"node"`
+	Node   *Audit  `json:"node,omitempty"`
+	Cursor *string `json:"cursor,omitempty"`
 }
 
 type AuthorizationURL struct {
@@ -127,53 +165,61 @@ type AwsShellCredentialsAttributes struct {
 	SecretAccessKey string `json:"secretAccessKey"`
 }
 
+type AzureShellCredentialsAttributes struct {
+	TenantID       string `json:"tenantId"`
+	ClientID       string `json:"clientId"`
+	ClientSecret   string `json:"clientSecret"`
+	StorageAccount string `json:"storageAccount"`
+	SubscriptionID string `json:"subscriptionId"`
+}
+
 type BindingAttributes struct {
-	GroupID *string `json:"groupId,omitempty"`
 	ID      *string `json:"id,omitempty"`
 	UserID  *string `json:"userId,omitempty"`
+	GroupID *string `json:"groupId,omitempty"`
 }
 
 type Card struct {
-	Brand    string  `json:"brand"`
-	ExpMonth int64   `json:"expMonth"`
-	ExpYear  int64   `json:"expYear"`
 	ID       string  `json:"id"`
 	Last4    string  `json:"last4"`
-	Name     *string `json:"name"`
+	ExpMonth int64   `json:"expMonth"`
+	ExpYear  int64   `json:"expYear"`
+	Brand    string  `json:"brand"`
+	Name     *string `json:"name,omitempty"`
 }
 
 type CardConnection struct {
-	Edges    []*CardEdge `json:"edges"`
-	PageInfo PageInfo    `json:"pageInfo"`
+	PageInfo *PageInfo   `json:"pageInfo"`
+	Edges    []*CardEdge `json:"edges,omitempty"`
 }
 
 type CardEdge struct {
-	Cursor *string `json:"cursor"`
-	Node   *Card   `json:"node"`
+	Node   *Card   `json:"node,omitempty"`
+	Cursor *string `json:"cursor,omitempty"`
 }
 
 type CategoryInfo struct {
-	Category *Category             `json:"category"`
-	Count    *int64                `json:"count"`
-	Tags     *GroupedTagConnection `json:"tags"`
+	Category *Category             `json:"category,omitempty"`
+	Count    *int64                `json:"count,omitempty"`
+	Tags     *GroupedTagConnection `json:"tags,omitempty"`
 }
 
 type ChangeInstructions struct {
-	Instructions *string `json:"instructions"`
-	Script       *string `json:"script"`
+	Script       *string `json:"script,omitempty"`
+	Instructions *string `json:"instructions,omitempty"`
 }
 
 type Chart struct {
-	Dependencies  *Dependencies      `json:"dependencies"`
-	Description   *string            `json:"description"`
-	ID            *string            `json:"id"`
-	InsertedAt    *string            `json:"insertedAt"`
-	Installation  *ChartInstallation `json:"installation"`
-	LatestVersion *string            `json:"latestVersion"`
+	ID            *string            `json:"id,omitempty"`
 	Name          string             `json:"name"`
-	Repository    *Repository        `json:"repository"`
-	Tags          []*VersionTag      `json:"tags"`
-	UpdatedAt     *string            `json:"updatedAt"`
+	Description   *string            `json:"description,omitempty"`
+	LatestVersion *string            `json:"latestVersion,omitempty"`
+	Repository    *Repository        `json:"repository,omitempty"`
+	Dependencies  *Dependencies      `json:"dependencies,omitempty"`
+	Tags          []*VersionTag      `json:"tags,omitempty"`
+	Installation  *ChartInstallation `json:"installation,omitempty"`
+	InsertedAt    *string            `json:"insertedAt,omitempty"`
+	UpdatedAt     *string            `json:"updatedAt,omitempty"`
 }
 
 type ChartAttributes struct {
@@ -181,22 +227,22 @@ type ChartAttributes struct {
 }
 
 type ChartConnection struct {
-	Edges    []*ChartEdge `json:"edges"`
-	PageInfo PageInfo     `json:"pageInfo"`
+	PageInfo *PageInfo    `json:"pageInfo"`
+	Edges    []*ChartEdge `json:"edges,omitempty"`
 }
 
 type ChartEdge struct {
-	Cursor *string `json:"cursor"`
-	Node   *Chart  `json:"node"`
+	Node   *Chart  `json:"node,omitempty"`
+	Cursor *string `json:"cursor,omitempty"`
 }
 
 type ChartInstallation struct {
-	Chart        *Chart        `json:"chart"`
-	ID           *string       `json:"id"`
-	InsertedAt   *string       `json:"insertedAt"`
-	Installation *Installation `json:"installation"`
-	UpdatedAt    *string       `json:"updatedAt"`
-	Version      *Version      `json:"version"`
+	ID           *string       `json:"id,omitempty"`
+	Chart        *Chart        `json:"chart,omitempty"`
+	Version      *Version      `json:"version,omitempty"`
+	Installation *Installation `json:"installation,omitempty"`
+	InsertedAt   *string       `json:"insertedAt,omitempty"`
+	UpdatedAt    *string       `json:"updatedAt,omitempty"`
 }
 
 type ChartInstallationAttributes struct {
@@ -205,259 +251,450 @@ type ChartInstallationAttributes struct {
 }
 
 type ChartInstallationConnection struct {
-	Edges    []*ChartInstallationEdge `json:"edges"`
-	PageInfo PageInfo                 `json:"pageInfo"`
+	PageInfo *PageInfo                `json:"pageInfo"`
+	Edges    []*ChartInstallationEdge `json:"edges,omitempty"`
 }
 
 type ChartInstallationEdge struct {
-	Cursor *string            `json:"cursor"`
-	Node   *ChartInstallation `json:"node"`
+	Node   *ChartInstallation `json:"node,omitempty"`
+	Cursor *string            `json:"cursor,omitempty"`
 }
 
 type ChartName struct {
-	Chart *string `json:"chart,omitempty"`
 	Repo  *string `json:"repo,omitempty"`
+	Chart *string `json:"chart,omitempty"`
+}
+
+type ChatMessage struct {
+	Role    string  `json:"role"`
+	Content string  `json:"content"`
+	Name    *string `json:"name,omitempty"`
+}
+
+type ChatMessageAttributes struct {
+	Role    string  `json:"role"`
+	Content string  `json:"content"`
+	Name    *string `json:"name,omitempty"`
 }
 
 type ClosureItem struct {
-	Dep       *Dependency `json:"dep"`
-	Helm      *Chart      `json:"helm"`
-	Terraform *Terraform  `json:"terraform"`
+	Helm      *Chart      `json:"helm,omitempty"`
+	Terraform *Terraform  `json:"terraform,omitempty"`
+	Dep       *Dependency `json:"dep,omitempty"`
 }
 
 type CloudShell struct {
-	AesKey     string       `json:"aesKey"`
-	Alive      bool         `json:"alive"`
-	Cluster    string       `json:"cluster"`
-	GitURL     string       `json:"gitUrl"`
 	ID         string       `json:"id"`
-	InsertedAt *string      `json:"insertedAt"`
 	Provider   Provider     `json:"provider"`
-	Status     *ShellStatus `json:"status"`
+	GitURL     string       `json:"gitUrl"`
+	AesKey     string       `json:"aesKey"`
+	Missing    []*string    `json:"missing,omitempty"`
+	Cluster    string       `json:"cluster"`
 	Subdomain  string       `json:"subdomain"`
-	UpdatedAt  *string      `json:"updatedAt"`
+	Alive      bool         `json:"alive"`
+	Status     *ShellStatus `json:"status,omitempty"`
+	Region     string       `json:"region"`
+	InsertedAt *string      `json:"insertedAt,omitempty"`
+	UpdatedAt  *string      `json:"updatedAt,omitempty"`
 }
 
 type CloudShellAttributes struct {
-	Credentials ShellCredentialsAttributes `json:"credentials"`
-	DemoID      *string                    `json:"demoId,omitempty"`
-	Provider    *Provider                  `json:"provider,omitempty"`
-	Scm         *ScmAttributes             `json:"scm,omitempty"`
-	Workspace   WorkspaceAttributes        `json:"workspace"`
+	Provider    *Provider                   `json:"provider,omitempty"`
+	Workspace   *WorkspaceAttributes        `json:"workspace"`
+	Credentials *ShellCredentialsAttributes `json:"credentials"`
+	Scm         *ScmAttributes              `json:"scm,omitempty"`
+	DemoID      *string                     `json:"demoId,omitempty"`
+}
+
+// A Kubernetes cluster that can be used to deploy applications on with Plural.
+type Cluster struct {
+	// The ID of the cluster.
+	ID string `json:"id"`
+	// The name of the cluster.
+	Name string `json:"name"`
+	// The cluster's cloud provider.
+	Provider Provider `json:"provider"`
+	// The source of the cluster.
+	Source *Source `json:"source,omitempty"`
+	// The git repository URL for the cluster.
+	GitURL *string `json:"gitUrl,omitempty"`
+	// The URL of the console running on the cluster.
+	ConsoleURL *string `json:"consoleUrl,omitempty"`
+	// The domain name used for applications deployed on the cluster.
+	Domain *string `json:"domain,omitempty"`
+	// The last time the cluster was pinged.
+	PingedAt *string `json:"pingedAt,omitempty"`
+	// the services deployed from this cluster
+	ServiceCount *int64 `json:"serviceCount,omitempty"`
+	// pending upgrades for each installed app
+	UpgradeInfo []*UpgradeInfo `json:"upgradeInfo,omitempty"`
+	// whether all installations in the cluster have been synced
+	Synced *bool `json:"synced,omitempty"`
+	// whether any installation in the cluster has been locked
+	Locked *bool `json:"locked,omitempty"`
+	// CPU/Memory history for this cluster
+	UsageHistory []*ClusterUsageHistory `json:"usageHistory,omitempty"`
+	// the dependencies a cluster has
+	Dependency *ClusterDependency `json:"dependency,omitempty"`
+	// The user that owns the cluster.
+	Owner *User `json:"owner,omitempty"`
+	// The account that the cluster belongs to.
+	Account *Account `json:"account,omitempty"`
+	// The upgrade queue for applications running on the cluster.
+	Queue      *UpgradeQueue `json:"queue,omitempty"`
+	InsertedAt *string       `json:"insertedAt,omitempty"`
+	UpdatedAt  *string       `json:"updatedAt,omitempty"`
+}
+
+// Input for creating or updating a cluster.
+type ClusterAttributes struct {
+	// The name of the cluster.
+	Name string `json:"name"`
+	// The cluster's cloud provider.
+	Provider Provider `json:"provider"`
+	// The source of the cluster.
+	Source *Source `json:"source,omitempty"`
+	// The git repository URL for the cluster.
+	GitURL *string `json:"gitUrl,omitempty"`
+	// The URL of the console running on the cluster.
+	ConsoleURL *string `json:"consoleUrl,omitempty"`
+	// The domain name used for applications deployed on the cluster.
+	Domain *string `json:"domain,omitempty"`
+}
+
+type ClusterConnection struct {
+	PageInfo *PageInfo      `json:"pageInfo"`
+	Edges    []*ClusterEdge `json:"edges,omitempty"`
+}
+
+// A dependncy reference between clusters
+type ClusterDependency struct {
+	ID string `json:"id"`
+	// the cluster holding this dependency
+	Cluster *Cluster `json:"cluster,omitempty"`
+	// the source cluster of this dependency
+	Dependency *Cluster `json:"dependency,omitempty"`
+	InsertedAt *string  `json:"insertedAt,omitempty"`
+	UpdatedAt  *string  `json:"updatedAt,omitempty"`
+}
+
+type ClusterEdge struct {
+	Node   *Cluster `json:"node,omitempty"`
+	Cursor *string  `json:"cursor,omitempty"`
 }
 
 type ClusterInformation struct {
-	GitCommit  *string `json:"gitCommit"`
 	ID         string  `json:"id"`
-	InsertedAt *string `json:"insertedAt"`
-	Platform   *string `json:"platform"`
-	UpdatedAt  *string `json:"updatedAt"`
-	Version    *string `json:"version"`
+	Version    *string `json:"version,omitempty"`
+	GitCommit  *string `json:"gitCommit,omitempty"`
+	Platform   *string `json:"platform,omitempty"`
+	InsertedAt *string `json:"insertedAt,omitempty"`
+	UpdatedAt  *string `json:"updatedAt,omitempty"`
 }
 
 type ClusterInformationAttributes struct {
 	GitCommit *string `json:"gitCommit,omitempty"`
-	Platform  *string `json:"platform,omitempty"`
 	Version   *string `json:"version,omitempty"`
+	Platform  *string `json:"platform,omitempty"`
+}
+
+// A record of the utilization in a given cluster
+type ClusterUsageHistory struct {
+	CPU        *int64   `json:"cpu,omitempty"`
+	Memory     *int64   `json:"memory,omitempty"`
+	Services   *int64   `json:"services,omitempty"`
+	Cluster    *Cluster `json:"cluster,omitempty"`
+	Account    *Account `json:"account,omitempty"`
+	InsertedAt *string  `json:"insertedAt,omitempty"`
+	UpdatedAt  *string  `json:"updatedAt,omitempty"`
 }
 
 type Community struct {
-	Discord *string   `json:"discord"`
-	Slack   *string   `json:"slack"`
-	Twitter *string   `json:"twitter"`
-	Videos  []*string `json:"videos"`
+	Discord  *string   `json:"discord,omitempty"`
+	Slack    *string   `json:"slack,omitempty"`
+	Twitter  *string   `json:"twitter,omitempty"`
+	Homepage *string   `json:"homepage,omitempty"`
+	GitURL   *string   `json:"gitUrl,omitempty"`
+	Videos   []*string `json:"videos,omitempty"`
 }
 
+// Input for creating or updating the community links of an application.
 type CommunityAttributes struct {
-	Discord *string   `json:"discord,omitempty"`
-	Slack   *string   `json:"slack,omitempty"`
-	Twitter *string   `json:"twitter,omitempty"`
-	Videos  []*string `json:"videos,omitempty"`
+	// The application's Discord server.
+	Discord *string `json:"discord,omitempty"`
+	// The application's Slack channel.
+	Slack *string `json:"slack,omitempty"`
+	// The application's Twitter account.
+	Twitter *string `json:"twitter,omitempty"`
+	// The application's homepage.
+	Homepage *string `json:"homepage,omitempty"`
+	// The application's git URL.
+	GitURL *string `json:"gitUrl,omitempty"`
+	// The videos of the application.
+	Videos []*string `json:"videos,omitempty"`
 }
 
 type ConsentRequest struct {
-	RequestedScope []*string `json:"requestedScope"`
-	Skip           *bool     `json:"skip"`
+	RequestedScope []*string `json:"requestedScope,omitempty"`
+	Skip           *bool     `json:"skip,omitempty"`
+}
+
+type ConsoleConfigurationUpdateAttributes struct {
+	EncryptionKey *string `json:"encryptionKey,omitempty"`
+}
+
+type ConsoleInstance struct {
+	ID string `json:"id"`
+	// the name of this instance (globally unique)
+	Name string `json:"name"`
+	// the subdomain this instance lives under
+	Subdomain string `json:"subdomain"`
+	// full console url of this instance
+	URL string `json:"url"`
+	// the cloud provider hosting this instance
+	Cloud CloudProvider `json:"cloud"`
+	// the heuristic size of this instance
+	Size ConsoleSize `json:"size"`
+	// the region this instance is hosted in
+	Region string `json:"region"`
+	// the provisioning status of this instance, liveness is fetched through the console field
+	Status ConsoleInstanceStatus `json:"status"`
+	// the time this instance was deleted on
+	DeletedAt  *string  `json:"deletedAt,omitempty"`
+	Console    *Cluster `json:"console,omitempty"`
+	Owner      *User    `json:"owner,omitempty"`
+	InsertedAt *string  `json:"insertedAt,omitempty"`
+	UpdatedAt  *string  `json:"updatedAt,omitempty"`
+}
+
+type ConsoleInstanceAttributes struct {
+	// the name of this instance (globally unique)
+	Name string `json:"name"`
+	// a heuristic size of this instance
+	Size ConsoleSize `json:"size"`
+	// the cloud provider to deploy to
+	Cloud CloudProvider `json:"cloud"`
+	// the region to deploy to (provider specific)
+	Region string `json:"region"`
+}
+
+type ConsoleInstanceConnection struct {
+	PageInfo *PageInfo              `json:"pageInfo"`
+	Edges    []*ConsoleInstanceEdge `json:"edges,omitempty"`
+}
+
+type ConsoleInstanceEdge struct {
+	Node   *ConsoleInstance `json:"node,omitempty"`
+	Cursor *string          `json:"cursor,omitempty"`
+}
+
+type ConsoleInstanceUpdateAttributes struct {
+	Size          *ConsoleSize                          `json:"size,omitempty"`
+	Configuration *ConsoleConfigurationUpdateAttributes `json:"configuration,omitempty"`
+}
+
+type ContextAttributes struct {
+	Configuration map[string]interface{} `json:"configuration"`
+	Buckets       []*string              `json:"buckets,omitempty"`
+	Domains       []*string              `json:"domains,omitempty"`
+}
+
+// An external repository contributor
+type Contributor struct {
+	ID         string  `json:"id"`
+	User       *User   `json:"user,omitempty"`
+	InsertedAt *string `json:"insertedAt,omitempty"`
+	UpdatedAt  *string `json:"updatedAt,omitempty"`
 }
 
 type Crd struct {
-	Blob       *string `json:"blob"`
 	ID         string  `json:"id"`
-	InsertedAt *string `json:"insertedAt"`
 	Name       string  `json:"name"`
-	UpdatedAt  *string `json:"updatedAt"`
+	Blob       *string `json:"blob,omitempty"`
+	InsertedAt *string `json:"insertedAt,omitempty"`
+	UpdatedAt  *string `json:"updatedAt,omitempty"`
 }
 
 type CrdAttributes struct {
-	Blob *string `json:"blob,omitempty"`
 	Name string  `json:"name"`
+	Blob *string `json:"blob,omitempty"`
 }
 
 type Cvss struct {
-	AttackComplexity   *VulnGrade       `json:"attackComplexity"`
-	AttackVector       *VulnVector      `json:"attackVector"`
-	Availability       *VulnGrade       `json:"availability"`
-	Confidentiality    *VulnGrade       `json:"confidentiality"`
-	Integrity          *VulnGrade       `json:"integrity"`
-	PrivilegesRequired *VulnGrade       `json:"privilegesRequired"`
-	UserInteraction    *VulnRequirement `json:"userInteraction"`
+	AttackVector       *VulnVector      `json:"attackVector,omitempty"`
+	AttackComplexity   *VulnGrade       `json:"attackComplexity,omitempty"`
+	PrivilegesRequired *VulnGrade       `json:"privilegesRequired,omitempty"`
+	UserInteraction    *VulnRequirement `json:"userInteraction,omitempty"`
+	Confidentiality    *VulnGrade       `json:"confidentiality,omitempty"`
+	Integrity          *VulnGrade       `json:"integrity,omitempty"`
+	Availability       *VulnGrade       `json:"availability,omitempty"`
+}
+
+type DeferredReason struct {
+	Message    *string `json:"message,omitempty"`
+	Package    *string `json:"package,omitempty"`
+	Repository *string `json:"repository,omitempty"`
 }
 
 type DeferredUpdate struct {
-	Attempts              *int64                 `json:"attempts"`
-	ChartInstallation     *ChartInstallation     `json:"chartInstallation"`
-	DequeueAt             *string                `json:"dequeueAt"`
 	ID                    string                 `json:"id"`
-	InsertedAt            *string                `json:"insertedAt"`
-	TerraformInstallation *TerraformInstallation `json:"terraformInstallation"`
-	UpdatedAt             *string                `json:"updatedAt"`
-	Version               *Version               `json:"version"`
+	DequeueAt             *string                `json:"dequeueAt,omitempty"`
+	Attempts              *int64                 `json:"attempts,omitempty"`
+	Pending               *bool                  `json:"pending,omitempty"`
+	Messages              []*DeferredReason      `json:"messages,omitempty"`
+	ChartInstallation     *ChartInstallation     `json:"chartInstallation,omitempty"`
+	TerraformInstallation *TerraformInstallation `json:"terraformInstallation,omitempty"`
+	Version               *Version               `json:"version,omitempty"`
+	InsertedAt            *string                `json:"insertedAt,omitempty"`
+	UpdatedAt             *string                `json:"updatedAt,omitempty"`
 }
 
 type DeferredUpdateConnection struct {
-	Edges    []*DeferredUpdateEdge `json:"edges"`
-	PageInfo PageInfo              `json:"pageInfo"`
+	PageInfo *PageInfo             `json:"pageInfo"`
+	Edges    []*DeferredUpdateEdge `json:"edges,omitempty"`
 }
 
 type DeferredUpdateEdge struct {
-	Cursor *string         `json:"cursor"`
-	Node   *DeferredUpdate `json:"node"`
+	Node   *DeferredUpdate `json:"node,omitempty"`
+	Cursor *string         `json:"cursor,omitempty"`
 }
 
 type DemoProject struct {
-	Credentials *string           `json:"credentials"`
 	ID          string            `json:"id"`
-	InsertedAt  *string           `json:"insertedAt"`
 	ProjectID   string            `json:"projectId"`
-	Ready       *bool             `json:"ready"`
-	State       *DemoProjectState `json:"state"`
-	UpdatedAt   *string           `json:"updatedAt"`
+	Credentials *string           `json:"credentials,omitempty"`
+	Ready       *bool             `json:"ready,omitempty"`
+	State       *DemoProjectState `json:"state,omitempty"`
+	InsertedAt  *string           `json:"insertedAt,omitempty"`
+	UpdatedAt   *string           `json:"updatedAt,omitempty"`
 }
 
 type Dependencies struct {
-	Application     *bool                  `json:"application"`
-	Breaking        *bool                  `json:"breaking"`
-	Dependencies    []*Dependency          `json:"dependencies"`
-	Instructions    *ChangeInstructions    `json:"instructions"`
-	Outputs         map[string]interface{} `json:"outputs"`
-	ProviderVsn     *string                `json:"providerVsn"`
-	ProviderWirings map[string]interface{} `json:"providerWirings"`
-	Providers       []*Provider            `json:"providers"`
-	Secrets         []*string              `json:"secrets"`
-	Wait            *bool                  `json:"wait"`
-	Wirings         *Wirings               `json:"wirings"`
+	Dependencies    []*Dependency          `json:"dependencies,omitempty"`
+	Providers       []*Provider            `json:"providers,omitempty"`
+	Secrets         []*string              `json:"secrets,omitempty"`
+	ProviderVsn     *string                `json:"providerVsn,omitempty"`
+	CliVsn          *string                `json:"cliVsn,omitempty"`
+	Application     *bool                  `json:"application,omitempty"`
+	ProviderWirings map[string]interface{} `json:"providerWirings,omitempty"`
+	Outputs         map[string]interface{} `json:"outputs,omitempty"`
+	Wirings         *Wirings               `json:"wirings,omitempty"`
+	Breaking        *bool                  `json:"breaking,omitempty"`
+	Wait            *bool                  `json:"wait,omitempty"`
+	Instructions    *ChangeInstructions    `json:"instructions,omitempty"`
 }
 
 type Dependency struct {
-	Name     *string         `json:"name"`
-	Optional *bool           `json:"optional"`
-	Repo     *string         `json:"repo"`
-	Type     *DependencyType `json:"type"`
-	Version  *string         `json:"version"`
+	Type     *DependencyType `json:"type,omitempty"`
+	Name     *string         `json:"name,omitempty"`
+	Repo     *string         `json:"repo,omitempty"`
+	Version  *string         `json:"version,omitempty"`
+	Optional *bool           `json:"optional,omitempty"`
 }
 
 type DeviceLogin struct {
-	DeviceToken string `json:"deviceToken"`
 	LoginURL    string `json:"loginUrl"`
+	DeviceToken string `json:"deviceToken"`
 }
 
 type DNSAccessPolicy struct {
-	Bindings   []*PolicyBinding `json:"bindings"`
 	ID         string           `json:"id"`
-	InsertedAt *string          `json:"insertedAt"`
-	UpdatedAt  *string          `json:"updatedAt"`
+	Bindings   []*PolicyBinding `json:"bindings,omitempty"`
+	InsertedAt *string          `json:"insertedAt,omitempty"`
+	UpdatedAt  *string          `json:"updatedAt,omitempty"`
 }
 
 type DNSAccessPolicyAttributes struct {
-	Bindings []*BindingAttributes `json:"bindings,omitempty"`
 	ID       *string              `json:"id,omitempty"`
+	Bindings []*BindingAttributes `json:"bindings,omitempty"`
 }
 
 type DNSDomain struct {
-	AccessPolicy *DNSAccessPolicy     `json:"accessPolicy"`
-	Account      *Account             `json:"account"`
-	Creator      *User                `json:"creator"`
-	DNSRecords   *DNSRecordConnection `json:"dnsRecords"`
 	ID           string               `json:"id"`
-	InsertedAt   *string              `json:"insertedAt"`
 	Name         string               `json:"name"`
-	UpdatedAt    *string              `json:"updatedAt"`
+	AccessPolicy *DNSAccessPolicy     `json:"accessPolicy,omitempty"`
+	Creator      *User                `json:"creator,omitempty"`
+	Account      *Account             `json:"account,omitempty"`
+	DNSRecords   *DNSRecordConnection `json:"dnsRecords,omitempty"`
+	InsertedAt   *string              `json:"insertedAt,omitempty"`
+	UpdatedAt    *string              `json:"updatedAt,omitempty"`
 }
 
 type DNSDomainAttributes struct {
-	AccessPolicy *DNSAccessPolicyAttributes `json:"accessPolicy,omitempty"`
 	Name         *string                    `json:"name,omitempty"`
+	AccessPolicy *DNSAccessPolicyAttributes `json:"accessPolicy,omitempty"`
 }
 
 type DNSDomainConnection struct {
-	Edges    []*DNSDomainEdge `json:"edges"`
-	PageInfo PageInfo         `json:"pageInfo"`
+	PageInfo *PageInfo        `json:"pageInfo"`
+	Edges    []*DNSDomainEdge `json:"edges,omitempty"`
 }
 
 type DNSDomainEdge struct {
-	Cursor *string    `json:"cursor"`
-	Node   *DNSDomain `json:"node"`
+	Node   *DNSDomain `json:"node,omitempty"`
+	Cursor *string    `json:"cursor,omitempty"`
 }
 
 type DNSRecord struct {
-	Cluster    string        `json:"cluster"`
-	Creator    *User         `json:"creator"`
-	Domain     *DNSDomain    `json:"domain"`
 	ID         string        `json:"id"`
-	InsertedAt *string       `json:"insertedAt"`
-	Name       string        `json:"name"`
-	Provider   Provider      `json:"provider"`
-	Records    []*string     `json:"records"`
 	Type       DNSRecordType `json:"type"`
-	UpdatedAt  *string       `json:"updatedAt"`
+	Name       string        `json:"name"`
+	Cluster    string        `json:"cluster"`
+	Provider   Provider      `json:"provider"`
+	Records    []*string     `json:"records,omitempty"`
+	Creator    *User         `json:"creator,omitempty"`
+	Domain     *DNSDomain    `json:"domain,omitempty"`
+	InsertedAt *string       `json:"insertedAt,omitempty"`
+	UpdatedAt  *string       `json:"updatedAt,omitempty"`
 }
 
 type DNSRecordAttributes struct {
 	Name    string        `json:"name"`
-	Records []*string     `json:"records,omitempty"`
 	Type    DNSRecordType `json:"type"`
+	Records []*string     `json:"records,omitempty"`
 }
 
 type DNSRecordConnection struct {
-	Edges    []*DNSRecordEdge `json:"edges"`
-	PageInfo PageInfo         `json:"pageInfo"`
+	PageInfo *PageInfo        `json:"pageInfo"`
+	Edges    []*DNSRecordEdge `json:"edges,omitempty"`
 }
 
 type DNSRecordEdge struct {
-	Cursor *string    `json:"cursor"`
-	Node   *DNSRecord `json:"node"`
+	Node   *DNSRecord `json:"node,omitempty"`
+	Cursor *string    `json:"cursor,omitempty"`
 }
 
 type DockerImage struct {
-	Digest           string            `json:"digest"`
-	DockerRepository *DockerRepository `json:"dockerRepository"`
-	Grade            *ImageGrade       `json:"grade"`
 	ID               string            `json:"id"`
-	InsertedAt       *string           `json:"insertedAt"`
-	ScannedAt        *string           `json:"scannedAt"`
-	Tag              *string           `json:"tag"`
-	UpdatedAt        *string           `json:"updatedAt"`
-	Vulnerabilities  []*Vulnerability  `json:"vulnerabilities"`
+	Tag              *string           `json:"tag,omitempty"`
+	Digest           string            `json:"digest"`
+	ScannedAt        *string           `json:"scannedAt,omitempty"`
+	ScanCompletedAt  *string           `json:"scanCompletedAt,omitempty"`
+	Grade            *ImageGrade       `json:"grade,omitempty"`
+	DockerRepository *DockerRepository `json:"dockerRepository,omitempty"`
+	Vulnerabilities  []*Vulnerability  `json:"vulnerabilities,omitempty"`
+	InsertedAt       *string           `json:"insertedAt,omitempty"`
+	UpdatedAt        *string           `json:"updatedAt,omitempty"`
 }
 
 type DockerImageConnection struct {
-	Edges    []*DockerImageEdge `json:"edges"`
-	PageInfo PageInfo           `json:"pageInfo"`
+	PageInfo *PageInfo          `json:"pageInfo"`
+	Edges    []*DockerImageEdge `json:"edges,omitempty"`
 }
 
 type DockerImageEdge struct {
-	Cursor *string      `json:"cursor"`
-	Node   *DockerImage `json:"node"`
+	Node   *DockerImage `json:"node,omitempty"`
+	Cursor *string      `json:"cursor,omitempty"`
 }
 
 type DockerRepository struct {
 	ID         string      `json:"id"`
-	InsertedAt *string     `json:"insertedAt"`
-	Metrics    []*Metric   `json:"metrics"`
 	Name       string      `json:"name"`
-	Public     *bool       `json:"public"`
-	Repository *Repository `json:"repository"`
-	UpdatedAt  *string     `json:"updatedAt"`
+	Public     *bool       `json:"public,omitempty"`
+	Repository *Repository `json:"repository,omitempty"`
+	Metrics    []*Metric   `json:"metrics,omitempty"`
+	InsertedAt *string     `json:"insertedAt,omitempty"`
+	UpdatedAt  *string     `json:"updatedAt,omitempty"`
 }
 
 type DockerRepositoryAttributes struct {
@@ -465,60 +702,60 @@ type DockerRepositoryAttributes struct {
 }
 
 type DockerRepositoryConnection struct {
-	Edges    []*DockerRepositoryEdge `json:"edges"`
-	PageInfo PageInfo                `json:"pageInfo"`
+	PageInfo *PageInfo               `json:"pageInfo"`
+	Edges    []*DockerRepositoryEdge `json:"edges,omitempty"`
 }
 
 type DockerRepositoryEdge struct {
-	Cursor *string           `json:"cursor"`
-	Node   *DockerRepository `json:"node"`
+	Node   *DockerRepository `json:"node,omitempty"`
+	Cursor *string           `json:"cursor,omitempty"`
 }
 
 type DomainMapping struct {
-	Account    *Account `json:"account"`
-	Domain     string   `json:"domain"`
-	EnableSso  *bool    `json:"enableSso"`
 	ID         string   `json:"id"`
-	InsertedAt *string  `json:"insertedAt"`
-	UpdatedAt  *string  `json:"updatedAt"`
+	Domain     string   `json:"domain"`
+	EnableSso  *bool    `json:"enableSso,omitempty"`
+	Account    *Account `json:"account,omitempty"`
+	InsertedAt *string  `json:"insertedAt,omitempty"`
+	UpdatedAt  *string  `json:"updatedAt,omitempty"`
 }
 
 type DomainMappingInput struct {
+	ID        *string `json:"id,omitempty"`
 	Domain    *string `json:"domain,omitempty"`
 	EnableSso *bool   `json:"enableSso,omitempty"`
-	ID        *string `json:"id,omitempty"`
 }
 
 type EabCredential struct {
-	Cluster    string   `json:"cluster"`
-	HmacKey    string   `json:"hmacKey"`
 	ID         string   `json:"id"`
-	InsertedAt *string  `json:"insertedAt"`
-	KeyID      string   `json:"keyId"`
+	Cluster    string   `json:"cluster"`
 	Provider   Provider `json:"provider"`
-	UpdatedAt  *string  `json:"updatedAt"`
+	KeyID      string   `json:"keyId"`
+	HmacKey    string   `json:"hmacKey"`
+	InsertedAt *string  `json:"insertedAt,omitempty"`
+	UpdatedAt  *string  `json:"updatedAt,omitempty"`
 }
 
 type EntityAttributes struct {
-	EndIndex   *int64            `json:"endIndex,omitempty"`
-	StartIndex *int64            `json:"startIndex,omitempty"`
-	Text       *string           `json:"text,omitempty"`
 	Type       MessageEntityType `json:"type"`
+	Text       *string           `json:"text,omitempty"`
 	UserID     *string           `json:"userId,omitempty"`
+	StartIndex *int64            `json:"startIndex,omitempty"`
+	EndIndex   *int64            `json:"endIndex,omitempty"`
 }
 
 type File struct {
-	Blob        string          `json:"blob"`
-	ContentType *string         `json:"contentType"`
-	Filename    *string         `json:"filename"`
-	Filesize    *int64          `json:"filesize"`
-	Height      *int64          `json:"height"`
-	ID          string          `json:"id"`
-	InsertedAt  *string         `json:"insertedAt"`
-	MediaType   *MediaType      `json:"mediaType"`
-	Message     IncidentMessage `json:"message"`
-	UpdatedAt   *string         `json:"updatedAt"`
-	Width       *int64          `json:"width"`
+	ID          string           `json:"id"`
+	MediaType   *MediaType       `json:"mediaType,omitempty"`
+	Filename    *string          `json:"filename,omitempty"`
+	Filesize    *int64           `json:"filesize,omitempty"`
+	Width       *int64           `json:"width,omitempty"`
+	Height      *int64           `json:"height,omitempty"`
+	ContentType *string          `json:"contentType,omitempty"`
+	Blob        string           `json:"blob"`
+	Message     *IncidentMessage `json:"message"`
+	InsertedAt  *string          `json:"insertedAt,omitempty"`
+	UpdatedAt   *string          `json:"updatedAt,omitempty"`
 }
 
 type FileAttributes struct {
@@ -526,22 +763,27 @@ type FileAttributes struct {
 }
 
 type FileConnection struct {
-	Edges    []*FileEdge `json:"edges"`
-	PageInfo PageInfo    `json:"pageInfo"`
+	PageInfo *PageInfo   `json:"pageInfo"`
+	Edges    []*FileEdge `json:"edges,omitempty"`
+}
+
+type FileContent struct {
+	Path    string `json:"path"`
+	Content string `json:"content"`
 }
 
 type FileEdge struct {
-	Cursor *string `json:"cursor"`
-	Node   *File   `json:"node"`
+	Node   *File   `json:"node,omitempty"`
+	Cursor *string `json:"cursor,omitempty"`
 }
 
 type Follower struct {
 	ID          string                   `json:"id"`
-	Incident    *Incident                `json:"incident"`
-	InsertedAt  *string                  `json:"insertedAt"`
-	Preferences *NotificationPreferences `json:"preferences"`
-	UpdatedAt   *string                  `json:"updatedAt"`
-	User        User                     `json:"user"`
+	User        *User                    `json:"user"`
+	Incident    *Incident                `json:"incident,omitempty"`
+	Preferences *NotificationPreferences `json:"preferences,omitempty"`
+	InsertedAt  *string                  `json:"insertedAt,omitempty"`
+	UpdatedAt   *string                  `json:"updatedAt,omitempty"`
 }
 
 type FollowerAttributes struct {
@@ -549,13 +791,13 @@ type FollowerAttributes struct {
 }
 
 type FollowerConnection struct {
-	Edges    []*FollowerEdge `json:"edges"`
-	PageInfo PageInfo        `json:"pageInfo"`
+	PageInfo *PageInfo       `json:"pageInfo"`
+	Edges    []*FollowerEdge `json:"edges,omitempty"`
 }
 
 type FollowerEdge struct {
-	Cursor *string   `json:"cursor"`
-	Node   *Follower `json:"node"`
+	Node   *Follower `json:"node,omitempty"`
+	Cursor *string   `json:"cursor,omitempty"`
 }
 
 type GcpShellCredentialsAttributes struct {
@@ -563,372 +805,431 @@ type GcpShellCredentialsAttributes struct {
 }
 
 type GeoMetric struct {
-	Count   *int64  `json:"count"`
-	Country *string `json:"country"`
+	Country *string `json:"country,omitempty"`
+	Count   *int64  `json:"count,omitempty"`
+}
+
+type GitConfiguration struct {
+	URL    *string `json:"url,omitempty"`
+	Name   *string `json:"name,omitempty"`
+	Root   *string `json:"root,omitempty"`
+	Branch *string `json:"branch,omitempty"`
 }
 
 type Group struct {
-	Description *string `json:"description"`
-	Global      *bool   `json:"global"`
 	ID          string  `json:"id"`
-	InsertedAt  *string `json:"insertedAt"`
 	Name        string  `json:"name"`
-	UpdatedAt   *string `json:"updatedAt"`
+	Global      *bool   `json:"global,omitempty"`
+	Description *string `json:"description,omitempty"`
+	InsertedAt  *string `json:"insertedAt,omitempty"`
+	UpdatedAt   *string `json:"updatedAt,omitempty"`
 }
 
 type GroupAttributes struct {
+	Name        string  `json:"name"`
 	Description *string `json:"description,omitempty"`
 	Global      *bool   `json:"global,omitempty"`
-	Name        string  `json:"name"`
 }
 
 type GroupConnection struct {
-	Edges    []*GroupEdge `json:"edges"`
-	PageInfo PageInfo     `json:"pageInfo"`
+	PageInfo *PageInfo    `json:"pageInfo"`
+	Edges    []*GroupEdge `json:"edges,omitempty"`
 }
 
 type GroupEdge struct {
-	Cursor *string `json:"cursor"`
-	Node   *Group  `json:"node"`
+	Node   *Group  `json:"node,omitempty"`
+	Cursor *string `json:"cursor,omitempty"`
 }
 
 type GroupMember struct {
-	Group      *Group  `json:"group"`
 	ID         string  `json:"id"`
-	InsertedAt *string `json:"insertedAt"`
-	UpdatedAt  *string `json:"updatedAt"`
-	User       *User   `json:"user"`
+	User       *User   `json:"user,omitempty"`
+	Group      *Group  `json:"group,omitempty"`
+	InsertedAt *string `json:"insertedAt,omitempty"`
+	UpdatedAt  *string `json:"updatedAt,omitempty"`
 }
 
 type GroupMemberConnection struct {
-	Edges    []*GroupMemberEdge `json:"edges"`
-	PageInfo PageInfo           `json:"pageInfo"`
+	PageInfo *PageInfo          `json:"pageInfo"`
+	Edges    []*GroupMemberEdge `json:"edges,omitempty"`
 }
 
 type GroupMemberEdge struct {
-	Cursor *string      `json:"cursor"`
-	Node   *GroupMember `json:"node"`
+	Node   *GroupMember `json:"node,omitempty"`
+	Cursor *string      `json:"cursor,omitempty"`
 }
 
 type GroupedTag struct {
-	Count int64  `json:"count"`
 	Tag   string `json:"tag"`
+	Count int64  `json:"count"`
 }
 
 type GroupedTagConnection struct {
-	Edges    []*GroupedTagEdge `json:"edges"`
-	PageInfo PageInfo          `json:"pageInfo"`
+	PageInfo *PageInfo         `json:"pageInfo"`
+	Edges    []*GroupedTagEdge `json:"edges,omitempty"`
 }
 
 type GroupedTagEdge struct {
-	Cursor *string     `json:"cursor"`
-	Node   *GroupedTag `json:"node"`
+	Node   *GroupedTag `json:"node,omitempty"`
+	Cursor *string     `json:"cursor,omitempty"`
 }
 
 type ImageDependency struct {
-	ID         string      `json:"id"`
-	Image      DockerImage `json:"image"`
-	InsertedAt *string     `json:"insertedAt"`
-	UpdatedAt  *string     `json:"updatedAt"`
-	Version    Version     `json:"version"`
+	ID         string       `json:"id"`
+	Image      *DockerImage `json:"image"`
+	Version    *Version     `json:"version"`
+	InsertedAt *string      `json:"insertedAt,omitempty"`
+	UpdatedAt  *string      `json:"updatedAt,omitempty"`
 }
 
 type ImageLayer struct {
-	DiffID *string `json:"diffId"`
-	Digest *string `json:"digest"`
+	Digest *string `json:"digest,omitempty"`
+	DiffID *string `json:"diffId,omitempty"`
 }
 
 type ImpersonationPolicy struct {
-	Bindings   []*ImpersonationPolicyBinding `json:"bindings"`
 	ID         string                        `json:"id"`
-	InsertedAt *string                       `json:"insertedAt"`
-	UpdatedAt  *string                       `json:"updatedAt"`
+	Bindings   []*ImpersonationPolicyBinding `json:"bindings,omitempty"`
+	InsertedAt *string                       `json:"insertedAt,omitempty"`
+	UpdatedAt  *string                       `json:"updatedAt,omitempty"`
 }
 
 type ImpersonationPolicyAttributes struct {
-	Bindings []*ImpersonationPolicyBindingAttributes `json:"bindings,omitempty"`
 	ID       *string                                 `json:"id,omitempty"`
+	Bindings []*ImpersonationPolicyBindingAttributes `json:"bindings,omitempty"`
 }
 
 type ImpersonationPolicyBinding struct {
-	Group      *Group  `json:"group"`
 	ID         string  `json:"id"`
-	InsertedAt *string `json:"insertedAt"`
-	UpdatedAt  *string `json:"updatedAt"`
-	User       *User   `json:"user"`
+	User       *User   `json:"user,omitempty"`
+	Group      *Group  `json:"group,omitempty"`
+	InsertedAt *string `json:"insertedAt,omitempty"`
+	UpdatedAt  *string `json:"updatedAt,omitempty"`
 }
 
 type ImpersonationPolicyBindingAttributes struct {
-	GroupID *string `json:"groupId,omitempty"`
 	ID      *string `json:"id,omitempty"`
 	UserID  *string `json:"userId,omitempty"`
+	GroupID *string `json:"groupId,omitempty"`
 }
 
 type Incident struct {
-	ClusterInformation *ClusterInformation        `json:"clusterInformation"`
-	Creator            User                       `json:"creator"`
-	Description        *string                    `json:"description"`
-	Files              *FileConnection            `json:"files"`
-	Follower           *Follower                  `json:"follower"`
-	Followers          *FollowerConnection        `json:"followers"`
-	History            *IncidentHistoryConnection `json:"history"`
 	ID                 string                     `json:"id"`
-	InsertedAt         *string                    `json:"insertedAt"`
-	Messages           *IncidentMessageConnection `json:"messages"`
-	NextResponseAt     *string                    `json:"nextResponseAt"`
-	NotificationCount  *int64                     `json:"notificationCount"`
-	Owner              *User                      `json:"owner"`
-	Postmortem         *Postmortem                `json:"postmortem"`
-	Repository         Repository                 `json:"repository"`
+	Title              string                     `json:"title"`
+	Description        *string                    `json:"description,omitempty"`
 	Severity           int64                      `json:"severity"`
 	Status             IncidentStatus             `json:"status"`
-	Subscription       *SlimSubscription          `json:"subscription"`
-	Tags               []*Tag                     `json:"tags"`
-	Title              string                     `json:"title"`
-	UpdatedAt          *string                    `json:"updatedAt"`
+	NextResponseAt     *string                    `json:"nextResponseAt,omitempty"`
+	Repository         *Repository                `json:"repository"`
+	Creator            *User                      `json:"creator"`
+	Owner              *User                      `json:"owner,omitempty"`
+	Tags               []*Tag                     `json:"tags,omitempty"`
+	Postmortem         *Postmortem                `json:"postmortem,omitempty"`
+	ClusterInformation *ClusterInformation        `json:"clusterInformation,omitempty"`
+	Subscription       *SlimSubscription          `json:"subscription,omitempty"`
+	NotificationCount  *int64                     `json:"notificationCount,omitempty"`
+	Follower           *Follower                  `json:"follower,omitempty"`
+	Messages           *IncidentMessageConnection `json:"messages,omitempty"`
+	Files              *FileConnection            `json:"files,omitempty"`
+	History            *IncidentHistoryConnection `json:"history,omitempty"`
+	Followers          *FollowerConnection        `json:"followers,omitempty"`
+	InsertedAt         *string                    `json:"insertedAt,omitempty"`
+	UpdatedAt          *string                    `json:"updatedAt,omitempty"`
 }
 
 type IncidentAttributes struct {
-	ClusterInformation *ClusterInformationAttributes `json:"clusterInformation,omitempty"`
-	Description        *string                       `json:"description,omitempty"`
+	Title              *string                       `json:"title,omitempty"`
 	Severity           *int64                        `json:"severity,omitempty"`
+	Description        *string                       `json:"description,omitempty"`
 	Status             *IncidentStatus               `json:"status,omitempty"`
 	Tags               []*TagAttributes              `json:"tags,omitempty"`
-	Title              *string                       `json:"title,omitempty"`
+	ClusterInformation *ClusterInformationAttributes `json:"clusterInformation,omitempty"`
 }
 
 type IncidentChange struct {
 	Key  string  `json:"key"`
-	Next *string `json:"next"`
-	Prev *string `json:"prev"`
+	Prev *string `json:"prev,omitempty"`
+	Next *string `json:"next,omitempty"`
 }
 
 type IncidentConnection struct {
-	Edges    []*IncidentEdge `json:"edges"`
-	PageInfo PageInfo        `json:"pageInfo"`
+	PageInfo *PageInfo       `json:"pageInfo"`
+	Edges    []*IncidentEdge `json:"edges,omitempty"`
 }
 
 type IncidentDelta struct {
-	Delta   *Delta    `json:"delta"`
-	Payload *Incident `json:"payload"`
+	Delta   *Delta    `json:"delta,omitempty"`
+	Payload *Incident `json:"payload,omitempty"`
 }
 
 type IncidentEdge struct {
-	Cursor *string   `json:"cursor"`
-	Node   *Incident `json:"node"`
+	Node   *Incident `json:"node,omitempty"`
+	Cursor *string   `json:"cursor,omitempty"`
 }
 
 type IncidentFilter struct {
-	Statuses []*IncidentStatus  `json:"statuses,omitempty"`
 	Type     IncidentFilterType `json:"type"`
 	Value    *string            `json:"value,omitempty"`
+	Statuses []*IncidentStatus  `json:"statuses,omitempty"`
 }
 
 type IncidentHistory struct {
-	Action     IncidentAction    `json:"action"`
-	Actor      User              `json:"actor"`
-	Changes    []*IncidentChange `json:"changes"`
 	ID         string            `json:"id"`
-	Incident   Incident          `json:"incident"`
-	InsertedAt *string           `json:"insertedAt"`
-	UpdatedAt  *string           `json:"updatedAt"`
+	Action     IncidentAction    `json:"action"`
+	Changes    []*IncidentChange `json:"changes,omitempty"`
+	Actor      *User             `json:"actor"`
+	Incident   *Incident         `json:"incident"`
+	InsertedAt *string           `json:"insertedAt,omitempty"`
+	UpdatedAt  *string           `json:"updatedAt,omitempty"`
 }
 
 type IncidentHistoryConnection struct {
-	Edges    []*IncidentHistoryEdge `json:"edges"`
-	PageInfo PageInfo               `json:"pageInfo"`
+	PageInfo *PageInfo              `json:"pageInfo"`
+	Edges    []*IncidentHistoryEdge `json:"edges,omitempty"`
 }
 
 type IncidentHistoryEdge struct {
-	Cursor *string          `json:"cursor"`
-	Node   *IncidentHistory `json:"node"`
+	Node   *IncidentHistory `json:"node,omitempty"`
+	Cursor *string          `json:"cursor,omitempty"`
 }
 
 type IncidentMessage struct {
-	Creator    User             `json:"creator"`
-	Entities   []*MessageEntity `json:"entities"`
-	File       *File            `json:"file"`
 	ID         string           `json:"id"`
-	Incident   Incident         `json:"incident"`
-	InsertedAt *string          `json:"insertedAt"`
-	Reactions  []*Reaction      `json:"reactions"`
 	Text       string           `json:"text"`
-	UpdatedAt  *string          `json:"updatedAt"`
+	Incident   *Incident        `json:"incident"`
+	Creator    *User            `json:"creator"`
+	Reactions  []*Reaction      `json:"reactions,omitempty"`
+	File       *File            `json:"file,omitempty"`
+	Entities   []*MessageEntity `json:"entities,omitempty"`
+	InsertedAt *string          `json:"insertedAt,omitempty"`
+	UpdatedAt  *string          `json:"updatedAt,omitempty"`
 }
 
 type IncidentMessageAttributes struct {
-	Entities []*EntityAttributes `json:"entities,omitempty"`
-	File     *FileAttributes     `json:"file,omitempty"`
 	Text     string              `json:"text"`
+	File     *FileAttributes     `json:"file,omitempty"`
+	Entities []*EntityAttributes `json:"entities,omitempty"`
 }
 
 type IncidentMessageConnection struct {
-	Edges    []*IncidentMessageEdge `json:"edges"`
-	PageInfo PageInfo               `json:"pageInfo"`
+	PageInfo *PageInfo              `json:"pageInfo"`
+	Edges    []*IncidentMessageEdge `json:"edges,omitempty"`
 }
 
 type IncidentMessageDelta struct {
-	Delta   *Delta           `json:"delta"`
-	Payload *IncidentMessage `json:"payload"`
+	Delta   *Delta           `json:"delta,omitempty"`
+	Payload *IncidentMessage `json:"payload,omitempty"`
 }
 
 type IncidentMessageEdge struct {
-	Cursor *string          `json:"cursor"`
-	Node   *IncidentMessage `json:"node"`
+	Node   *IncidentMessage `json:"node,omitempty"`
+	Cursor *string          `json:"cursor,omitempty"`
 }
 
+// An installation of an application.
 type Installation struct {
-	AcmeKeyID    *string                 `json:"acmeKeyId"`
-	AcmeSecret   *string                 `json:"acmeSecret"`
-	AutoUpgrade  *bool                   `json:"autoUpgrade"`
-	Context      map[string]interface{}  `json:"context"`
-	ID           string                  `json:"id"`
-	InsertedAt   *string                 `json:"insertedAt"`
-	License      *string                 `json:"license"`
-	LicenseKey   *string                 `json:"licenseKey"`
-	OidcProvider *OidcProvider           `json:"oidcProvider"`
-	Repository   *Repository             `json:"repository"`
-	Subscription *RepositorySubscription `json:"subscription"`
-	TrackTag     string                  `json:"trackTag"`
-	UpdatedAt    *string                 `json:"updatedAt"`
-	User         *User                   `json:"user"`
+	// The installation's ID.
+	ID string `json:"id"`
+	// A YAML object of context.
+	Context map[string]interface{} `json:"context,omitempty"`
+	// Whether the application should auto upgrade.
+	AutoUpgrade *bool `json:"autoUpgrade,omitempty"`
+	// The application that was installed.
+	Repository *Repository `json:"repository,omitempty"`
+	// The user that installed the application.
+	User *User `json:"user,omitempty"`
+	// The subscription for the application.
+	Subscription *RepositorySubscription `json:"subscription,omitempty"`
+	// The OIDC provider for the application.
+	OidcProvider *OidcProvider `json:"oidcProvider,omitempty"`
+	// The license key for the application.
+	LicenseKey *string `json:"licenseKey,omitempty"`
+	// The tag to track for auto upgrades.
+	TrackTag string `json:"trackTag"`
+	// The last ping time of an installed application.
+	PingedAt   *string `json:"pingedAt,omitempty"`
+	AcmeKeyID  *string `json:"acmeKeyId,omitempty"`
+	AcmeSecret *string `json:"acmeSecret,omitempty"`
+	Locked     *bool   `json:"locked,omitempty"`
+	Synced     *bool   `json:"synced,omitempty"`
+	License    *string `json:"license,omitempty"`
+	InsertedAt *string `json:"insertedAt,omitempty"`
+	UpdatedAt  *string `json:"updatedAt,omitempty"`
 }
 
+// Input for creating or updating the tag attributes of an application installation.
 type InstallationAttributes struct {
-	AutoUpgrade *bool   `json:"autoUpgrade,omitempty"`
-	Context     *string `json:"context,omitempty"`
-	TrackTag    *string `json:"trackTag,omitempty"`
+	// A YAML object of context.
+	Context *string `json:"context,omitempty"`
+	// Whether the application should auto upgrade.
+	AutoUpgrade *bool `json:"autoUpgrade,omitempty"`
+	// The tag to track for auto upgrades.
+	TrackTag *string `json:"trackTag,omitempty"`
 }
 
 type InstallationConnection struct {
-	Edges    []*InstallationEdge `json:"edges"`
-	PageInfo PageInfo            `json:"pageInfo"`
+	PageInfo *PageInfo           `json:"pageInfo"`
+	Edges    []*InstallationEdge `json:"edges,omitempty"`
 }
 
 type InstallationEdge struct {
-	Cursor *string       `json:"cursor"`
-	Node   *Installation `json:"node"`
+	Node   *Installation `json:"node,omitempty"`
+	Cursor *string       `json:"cursor,omitempty"`
 }
 
 type Integration struct {
-	Description *string                `json:"description"`
-	Icon        *string                `json:"icon"`
 	ID          string                 `json:"id"`
-	InsertedAt  *string                `json:"insertedAt"`
 	Name        string                 `json:"name"`
-	Publisher   *Publisher             `json:"publisher"`
-	Repository  *Repository            `json:"repository"`
-	SourceURL   *string                `json:"sourceUrl"`
-	Spec        map[string]interface{} `json:"spec"`
-	Tags        []*Tag                 `json:"tags"`
-	Type        *string                `json:"type"`
-	UpdatedAt   *string                `json:"updatedAt"`
+	SourceURL   *string                `json:"sourceUrl,omitempty"`
+	Description *string                `json:"description,omitempty"`
+	Type        *string                `json:"type,omitempty"`
+	Spec        map[string]interface{} `json:"spec,omitempty"`
+	Icon        *string                `json:"icon,omitempty"`
+	Repository  *Repository            `json:"repository,omitempty"`
+	Publisher   *Publisher             `json:"publisher,omitempty"`
+	Tags        []*Tag                 `json:"tags,omitempty"`
+	InsertedAt  *string                `json:"insertedAt,omitempty"`
+	UpdatedAt   *string                `json:"updatedAt,omitempty"`
 }
 
 type IntegrationAttributes struct {
-	Description *string          `json:"description,omitempty"`
-	Icon        *string          `json:"icon,omitempty"`
 	Name        string           `json:"name"`
+	Icon        *string          `json:"icon,omitempty"`
 	SourceURL   *string          `json:"sourceUrl,omitempty"`
+	Description *string          `json:"description,omitempty"`
+	Type        *string          `json:"type,omitempty"`
 	Spec        *string          `json:"spec,omitempty"`
 	Tags        []*TagAttributes `json:"tags,omitempty"`
-	Type        *string          `json:"type,omitempty"`
 }
 
 type IntegrationConnection struct {
-	Edges    []*IntegrationEdge `json:"edges"`
-	PageInfo PageInfo           `json:"pageInfo"`
+	PageInfo *PageInfo          `json:"pageInfo"`
+	Edges    []*IntegrationEdge `json:"edges,omitempty"`
 }
 
 type IntegrationEdge struct {
-	Cursor *string      `json:"cursor"`
-	Node   *Integration `json:"node"`
+	Node   *Integration `json:"node,omitempty"`
+	Cursor *string      `json:"cursor,omitempty"`
 }
 
 type IntegrationWebhook struct {
-	Account    *Account              `json:"account"`
-	Actions    []*string             `json:"actions"`
 	ID         string                `json:"id"`
-	InsertedAt *string               `json:"insertedAt"`
-	Logs       *WebhookLogConnection `json:"logs"`
 	Name       string                `json:"name"`
-	Secret     string                `json:"secret"`
-	UpdatedAt  *string               `json:"updatedAt"`
 	URL        string                `json:"url"`
+	Actions    []*string             `json:"actions,omitempty"`
+	Secret     string                `json:"secret"`
+	Account    *Account              `json:"account,omitempty"`
+	Logs       *WebhookLogConnection `json:"logs,omitempty"`
+	InsertedAt *string               `json:"insertedAt,omitempty"`
+	UpdatedAt  *string               `json:"updatedAt,omitempty"`
 }
 
 type IntegrationWebhookAttributes struct {
-	Actions []*string `json:"actions,omitempty"`
 	Name    string    `json:"name"`
 	URL     string    `json:"url"`
+	Actions []*string `json:"actions,omitempty"`
 }
 
 type IntegrationWebhookConnection struct {
-	Edges    []*IntegrationWebhookEdge `json:"edges"`
-	PageInfo PageInfo                  `json:"pageInfo"`
+	PageInfo *PageInfo                 `json:"pageInfo"`
+	Edges    []*IntegrationWebhookEdge `json:"edges,omitempty"`
 }
 
 type IntegrationWebhookEdge struct {
-	Cursor *string             `json:"cursor"`
-	Node   *IntegrationWebhook `json:"node"`
+	Node   *IntegrationWebhook `json:"node,omitempty"`
+	Cursor *string             `json:"cursor,omitempty"`
 }
 
 type Invite struct {
-	Account    *Account `json:"account"`
-	Email      *string  `json:"email"`
-	Existing   bool     `json:"existing"`
-	ExpiresAt  *string  `json:"expiresAt"`
 	ID         string   `json:"id"`
-	InsertedAt *string  `json:"insertedAt"`
-	SecureID   *string  `json:"secureId"`
-	UpdatedAt  *string  `json:"updatedAt"`
-	User       *User    `json:"user"`
+	Admin      *bool    `json:"admin,omitempty"`
+	SecureID   *string  `json:"secureId,omitempty"`
+	Existing   bool     `json:"existing"`
+	Email      *string  `json:"email,omitempty"`
+	ExpiresAt  *string  `json:"expiresAt,omitempty"`
+	Account    *Account `json:"account,omitempty"`
+	User       *User    `json:"user,omitempty"`
+	Groups     []*Group `json:"groups,omitempty"`
+	InsertedAt *string  `json:"insertedAt,omitempty"`
+	UpdatedAt  *string  `json:"updatedAt,omitempty"`
 }
 
 type InviteAttributes struct {
-	Email *string `json:"email,omitempty"`
+	Email            *string              `json:"email,omitempty"`
+	Admin            *bool                `json:"admin,omitempty"`
+	OidcProviderID   *string              `json:"oidcProviderId,omitempty"`
+	ServiceAccountID *string              `json:"serviceAccountId,omitempty"`
+	InviteGroups     []*BindingAttributes `json:"inviteGroups,omitempty"`
 }
 
 type InviteConnection struct {
-	Edges    []*InviteEdge `json:"edges"`
-	PageInfo PageInfo      `json:"pageInfo"`
+	PageInfo *PageInfo     `json:"pageInfo"`
+	Edges    []*InviteEdge `json:"edges,omitempty"`
 }
 
 type InviteEdge struct {
-	Cursor *string `json:"cursor"`
-	Node   *Invite `json:"node"`
+	Node   *Invite `json:"node,omitempty"`
+	Cursor *string `json:"cursor,omitempty"`
 }
 
 type Invoice struct {
+	Number           string         `json:"number"`
 	AmountDue        int64          `json:"amountDue"`
 	AmountPaid       int64          `json:"amountPaid"`
-	CreatedAt        *string        `json:"createdAt"`
 	Currency         string         `json:"currency"`
-	HostedInvoiceURL *string        `json:"hostedInvoiceUrl"`
-	Lines            []*InvoiceItem `json:"lines"`
-	Number           string         `json:"number"`
-	Status           *string        `json:"status"`
+	Status           *string        `json:"status,omitempty"`
+	HostedInvoiceURL *string        `json:"hostedInvoiceUrl,omitempty"`
+	PaymentIntent    *PaymentIntent `json:"paymentIntent,omitempty"`
+	CreatedAt        *string        `json:"createdAt,omitempty"`
+	Lines            []*InvoiceItem `json:"lines,omitempty"`
 }
 
 type InvoiceConnection struct {
-	Edges    []*InvoiceEdge `json:"edges"`
-	PageInfo PageInfo       `json:"pageInfo"`
+	PageInfo *PageInfo      `json:"pageInfo"`
+	Edges    []*InvoiceEdge `json:"edges,omitempty"`
 }
 
 type InvoiceEdge struct {
-	Cursor *string  `json:"cursor"`
-	Node   *Invoice `json:"node"`
+	Node   *Invoice `json:"node,omitempty"`
+	Cursor *string  `json:"cursor,omitempty"`
 }
 
 type InvoiceItem struct {
 	Amount      int64   `json:"amount"`
 	Currency    string  `json:"currency"`
-	Description *string `json:"description"`
+	Description *string `json:"description,omitempty"`
+}
+
+type KeyBackup struct {
+	ID           string   `json:"id"`
+	Name         string   `json:"name"`
+	Repositories []string `json:"repositories,omitempty"`
+	Digest       string   `json:"digest"`
+	Value        string   `json:"value"`
+	User         *User    `json:"user"`
+	InsertedAt   *string  `json:"insertedAt,omitempty"`
+	UpdatedAt    *string  `json:"updatedAt,omitempty"`
+}
+
+type KeyBackupAttributes struct {
+	Name         string    `json:"name"`
+	Repositories []*string `json:"repositories,omitempty"`
+	Key          string    `json:"key"`
+}
+
+type KeyBackupConnection struct {
+	PageInfo *PageInfo        `json:"pageInfo"`
+	Edges    []*KeyBackupEdge `json:"edges,omitempty"`
+}
+
+type KeyBackupEdge struct {
+	Node   *KeyBackup `json:"node,omitempty"`
+	Cursor *string    `json:"cursor,omitempty"`
 }
 
 type License struct {
-	Name *string `json:"name"`
-	URL  *string `json:"url"`
+	Name *string `json:"name,omitempty"`
+	URL  *string `json:"url,omitempty"`
 }
 
 type Limit struct {
@@ -942,17 +1243,17 @@ type LimitAttributes struct {
 }
 
 type LineItem struct {
-	Cost      int64     `json:"cost"`
-	Dimension string    `json:"dimension"`
 	Name      string    `json:"name"`
-	Period    *string   `json:"period"`
-	Type      *PlanType `json:"type"`
+	Dimension string    `json:"dimension"`
+	Cost      int64     `json:"cost"`
+	Period    *string   `json:"period,omitempty"`
+	Type      *PlanType `json:"type,omitempty"`
 }
 
 type LineItemAttributes struct {
-	Cost      int64     `json:"cost"`
-	Dimension string    `json:"dimension"`
 	Name      string    `json:"name"`
+	Dimension string    `json:"dimension"`
+	Cost      int64     `json:"cost"`
 	Period    string    `json:"period"`
 	Type      *PlanType `json:"type,omitempty"`
 }
@@ -962,36 +1263,36 @@ type LockAttributes struct {
 }
 
 type LoginMethodResponse struct {
-	AuthorizeURL *string     `json:"authorizeUrl"`
 	LoginMethod  LoginMethod `json:"loginMethod"`
-	Token        *string     `json:"token"`
+	Token        *string     `json:"token,omitempty"`
+	AuthorizeURL *string     `json:"authorizeUrl,omitempty"`
 }
 
 type LoginRequest struct {
-	RequestedScope []*string `json:"requestedScope"`
-	Subject        *string   `json:"subject"`
+	RequestedScope []*string `json:"requestedScope,omitempty"`
+	Subject        *string   `json:"subject,omitempty"`
 }
 
 type MeetingAttributes struct {
-	IncidentID *string `json:"incidentId,omitempty"`
 	Topic      string  `json:"topic"`
+	IncidentID *string `json:"incidentId,omitempty"`
 }
 
 type MessageEntity struct {
-	EndIndex   *int64            `json:"endIndex"`
 	ID         string            `json:"id"`
-	InsertedAt *string           `json:"insertedAt"`
-	StartIndex *int64            `json:"startIndex"`
-	Text       *string           `json:"text"`
 	Type       MessageEntityType `json:"type"`
-	UpdatedAt  *string           `json:"updatedAt"`
-	User       *User             `json:"user"`
+	Text       *string           `json:"text,omitempty"`
+	StartIndex *int64            `json:"startIndex,omitempty"`
+	EndIndex   *int64            `json:"endIndex,omitempty"`
+	User       *User             `json:"user,omitempty"`
+	InsertedAt *string           `json:"insertedAt,omitempty"`
+	UpdatedAt  *string           `json:"updatedAt,omitempty"`
 }
 
 type Metric struct {
 	Name   string         `json:"name"`
-	Tags   []*MetricTag   `json:"tags"`
-	Values []*MetricValue `json:"values"`
+	Tags   []*MetricTag   `json:"tags,omitempty"`
+	Values []*MetricValue `json:"values,omitempty"`
 }
 
 type MetricTag struct {
@@ -1000,62 +1301,72 @@ type MetricTag struct {
 }
 
 type MetricValue struct {
-	Time  *string `json:"time"`
-	Value *int64  `json:"value"`
+	Time  *string `json:"time,omitempty"`
+	Value *int64  `json:"value,omitempty"`
+}
+
+type NetworkConfiguration struct {
+	PluralDNS *bool   `json:"pluralDns,omitempty"`
+	Subdomain *string `json:"subdomain,omitempty"`
+}
+
+type NextAction struct {
+	Type          *string        `json:"type,omitempty"`
+	RedirectToURL *RedirectToURL `json:"redirectToUrl,omitempty"`
 }
 
 type Notification struct {
-	Actor      User             `json:"actor"`
 	ID         string           `json:"id"`
-	Incident   *Incident        `json:"incident"`
-	InsertedAt *string          `json:"insertedAt"`
-	Message    *IncidentMessage `json:"message"`
-	Msg        *string          `json:"msg"`
-	Repository *Repository      `json:"repository"`
 	Type       NotificationType `json:"type"`
-	UpdatedAt  *string          `json:"updatedAt"`
-	User       User             `json:"user"`
+	Msg        *string          `json:"msg,omitempty"`
+	User       *User            `json:"user"`
+	Actor      *User            `json:"actor"`
+	Incident   *Incident        `json:"incident,omitempty"`
+	Message    *IncidentMessage `json:"message,omitempty"`
+	Repository *Repository      `json:"repository,omitempty"`
+	InsertedAt *string          `json:"insertedAt,omitempty"`
+	UpdatedAt  *string          `json:"updatedAt,omitempty"`
 }
 
 type NotificationConnection struct {
-	Edges    []*NotificationEdge `json:"edges"`
-	PageInfo PageInfo            `json:"pageInfo"`
+	PageInfo *PageInfo           `json:"pageInfo"`
+	Edges    []*NotificationEdge `json:"edges,omitempty"`
 }
 
 type NotificationEdge struct {
-	Cursor *string       `json:"cursor"`
-	Node   *Notification `json:"node"`
+	Node   *Notification `json:"node,omitempty"`
+	Cursor *string       `json:"cursor,omitempty"`
 }
 
 type NotificationPreferences struct {
-	IncidentUpdate *bool `json:"incidentUpdate"`
-	Mention        *bool `json:"mention"`
-	Message        *bool `json:"message"`
+	Message        *bool `json:"message,omitempty"`
+	IncidentUpdate *bool `json:"incidentUpdate,omitempty"`
+	Mention        *bool `json:"mention,omitempty"`
 }
 
 type NotificationPreferencesAttributes struct {
+	Message        bool `json:"message"`
 	IncidentUpdate bool `json:"incidentUpdate"`
 	Mention        bool `json:"mention"`
-	Message        bool `json:"message"`
 }
 
 type OauthAttributes struct {
+	Service     *OauthService `json:"service,omitempty"`
 	Code        *string       `json:"code,omitempty"`
 	RedirectURI *string       `json:"redirectUri,omitempty"`
-	Service     *OauthService `json:"service,omitempty"`
 }
 
 type OauthInfo struct {
-	AuthorizeURL string        `json:"authorizeUrl"`
 	Provider     OauthProvider `json:"provider"`
+	AuthorizeURL string        `json:"authorizeUrl"`
 }
 
 type OauthIntegration struct {
-	Account    *Account     `json:"account"`
 	ID         string       `json:"id"`
-	InsertedAt *string      `json:"insertedAt"`
 	Service    OauthService `json:"service"`
-	UpdatedAt  *string      `json:"updatedAt"`
+	Account    *Account     `json:"account,omitempty"`
+	InsertedAt *string      `json:"insertedAt,omitempty"`
+	UpdatedAt  *string      `json:"updatedAt,omitempty"`
 }
 
 type OauthResponse struct {
@@ -1063,190 +1374,253 @@ type OauthResponse struct {
 }
 
 type OauthSettings struct {
-	AuthMethod OidcAuthMethod `json:"authMethod"`
 	URIFormat  string         `json:"uriFormat"`
+	AuthMethod OidcAuthMethod `json:"authMethod"`
 }
 
+// Input for the application's OAuth settings.
 type OauthSettingsAttributes struct {
+	// The URI format for the OAuth provider.
+	URIFormat string `json:"uriFormat"`
+	// The authentication method for the OAuth provider.
 	AuthMethod OidcAuthMethod `json:"authMethod"`
-	URIFormat  string         `json:"uriFormat"`
 }
 
+// Input for creating or updating the OIDC attributes of an application installation.
 type OidcAttributes struct {
-	AuthMethod   OidcAuthMethod       `json:"authMethod"`
-	Bindings     []*BindingAttributes `json:"bindings,omitempty"`
-	RedirectUris []*string            `json:"redirectUris,omitempty"`
+	// The redirect URIs for the OIDC provider.
+	RedirectUris []*string `json:"redirectUris,omitempty"`
+	// The authentication method for the OIDC provider.
+	AuthMethod OidcAuthMethod `json:"authMethod"`
+	// The users or groups that can login through the OIDC provider.
+	Bindings []*BindingAttributes `json:"bindings,omitempty"`
 }
 
 type OidcLogin struct {
-	City       *string     `json:"city"`
-	Country    *string     `json:"country"`
 	ID         string      `json:"id"`
-	InsertedAt *string     `json:"insertedAt"`
-	IP         *string     `json:"ip"`
-	Latitude   *string     `json:"latitude"`
-	Longitude  *string     `json:"longitude"`
-	Owner      *User       `json:"owner"`
-	Repository *Repository `json:"repository"`
-	UpdatedAt  *string     `json:"updatedAt"`
-	User       *User       `json:"user"`
+	IP         *string     `json:"ip,omitempty"`
+	Country    *string     `json:"country,omitempty"`
+	City       *string     `json:"city,omitempty"`
+	Latitude   *string     `json:"latitude,omitempty"`
+	Longitude  *string     `json:"longitude,omitempty"`
+	User       *User       `json:"user,omitempty"`
+	Owner      *User       `json:"owner,omitempty"`
+	Repository *Repository `json:"repository,omitempty"`
+	InsertedAt *string     `json:"insertedAt,omitempty"`
+	UpdatedAt  *string     `json:"updatedAt,omitempty"`
 }
 
 type OidcLoginConnection struct {
-	Edges    []*OidcLoginEdge `json:"edges"`
-	PageInfo PageInfo         `json:"pageInfo"`
+	PageInfo *PageInfo        `json:"pageInfo"`
+	Edges    []*OidcLoginEdge `json:"edges,omitempty"`
 }
 
 type OidcLoginEdge struct {
-	Cursor *string    `json:"cursor"`
-	Node   *OidcLogin `json:"node"`
+	Node   *OidcLogin `json:"node,omitempty"`
+	Cursor *string    `json:"cursor,omitempty"`
 }
 
 type OidcProvider struct {
-	AuthMethod    OidcAuthMethod         `json:"authMethod"`
-	Bindings      []*OidcProviderBinding `json:"bindings"`
-	ClientID      string                 `json:"clientId"`
-	ClientSecret  string                 `json:"clientSecret"`
-	Configuration *OuathConfiguration    `json:"configuration"`
-	Consent       *ConsentRequest        `json:"consent"`
 	ID            string                 `json:"id"`
-	InsertedAt    *string                `json:"insertedAt"`
-	RedirectUris  []*string              `json:"redirectUris"`
-	UpdatedAt     *string                `json:"updatedAt"`
+	ClientSecret  string                 `json:"clientSecret"`
+	ClientID      string                 `json:"clientId"`
+	RedirectUris  []*string              `json:"redirectUris,omitempty"`
+	AuthMethod    OidcAuthMethod         `json:"authMethod"`
+	Configuration *OuathConfiguration    `json:"configuration,omitempty"`
+	Consent       *ConsentRequest        `json:"consent,omitempty"`
+	Invites       []*Invite              `json:"invites,omitempty"`
+	Bindings      []*OidcProviderBinding `json:"bindings,omitempty"`
+	InsertedAt    *string                `json:"insertedAt,omitempty"`
+	UpdatedAt     *string                `json:"updatedAt,omitempty"`
 }
 
 type OidcProviderBinding struct {
-	Group      *Group  `json:"group"`
 	ID         string  `json:"id"`
-	InsertedAt *string `json:"insertedAt"`
-	UpdatedAt  *string `json:"updatedAt"`
-	User       *User   `json:"user"`
+	User       *User   `json:"user,omitempty"`
+	Group      *Group  `json:"group,omitempty"`
+	InsertedAt *string `json:"insertedAt,omitempty"`
+	UpdatedAt  *string `json:"updatedAt,omitempty"`
 }
 
 type OidcSettings struct {
-	AuthMethod OidcAuthMethod `json:"authMethod"`
-	DomainKey  *string        `json:"domainKey"`
-	Subdomain  *bool          `json:"subdomain"`
-	URIFormat  *string        `json:"uriFormat"`
-	URIFormats []*string      `json:"uriFormats"`
-}
-
-type OidcSettingsAttributes struct {
+	URIFormat  *string        `json:"uriFormat,omitempty"`
+	URIFormats []*string      `json:"uriFormats,omitempty"`
 	AuthMethod OidcAuthMethod `json:"authMethod"`
 	DomainKey  *string        `json:"domainKey,omitempty"`
 	Subdomain  *bool          `json:"subdomain,omitempty"`
+}
+
+type OidcSettingsAttributes struct {
 	URIFormat  *string        `json:"uriFormat,omitempty"`
+	AuthMethod OidcAuthMethod `json:"authMethod"`
 	URIFormats []*string      `json:"uriFormats,omitempty"`
+	DomainKey  *string        `json:"domainKey,omitempty"`
+	Subdomain  *bool          `json:"subdomain,omitempty"`
 }
 
 type OidcStepResponse struct {
-	Consent    *ConsentRequest `json:"consent"`
-	Login      *LoginRequest   `json:"login"`
-	Repository *Repository     `json:"repository"`
+	Repository *Repository     `json:"repository,omitempty"`
+	Login      *LoginRequest   `json:"login,omitempty"`
+	Consent    *ConsentRequest `json:"consent,omitempty"`
+}
+
+type OidcTrustRelationship struct {
+	ID         string   `json:"id"`
+	Issuer     string   `json:"issuer"`
+	Trust      string   `json:"trust"`
+	Scopes     []string `json:"scopes,omitempty"`
+	InsertedAt *string  `json:"insertedAt,omitempty"`
+	UpdatedAt  *string  `json:"updatedAt,omitempty"`
+}
+
+type OnboardingChecklist struct {
+	Status    *OnboardingChecklistState `json:"status,omitempty"`
+	Dismissed *bool                     `json:"dismissed,omitempty"`
+}
+
+type OnboardingChecklistAttributes struct {
+	Status    *OnboardingChecklistState `json:"status,omitempty"`
+	Dismissed *bool                     `json:"dismissed,omitempty"`
 }
 
 type OuathConfiguration struct {
-	AuthorizationEndpoint *string `json:"authorizationEndpoint"`
-	Issuer                *string `json:"issuer"`
-	JwksURI               *string `json:"jwksUri"`
-	TokenEndpoint         *string `json:"tokenEndpoint"`
-	UserinfoEndpoint      *string `json:"userinfoEndpoint"`
+	Issuer                *string `json:"issuer,omitempty"`
+	AuthorizationEndpoint *string `json:"authorizationEndpoint,omitempty"`
+	TokenEndpoint         *string `json:"tokenEndpoint,omitempty"`
+	JwksURI               *string `json:"jwksUri,omitempty"`
+	UserinfoEndpoint      *string `json:"userinfoEndpoint,omitempty"`
 }
 
 type PackageScan struct {
-	Errors     []*ScanError     `json:"errors"`
-	Grade      *ImageGrade      `json:"grade"`
 	ID         string           `json:"id"`
-	InsertedAt *string          `json:"insertedAt"`
-	UpdatedAt  *string          `json:"updatedAt"`
-	Violations []*ScanViolation `json:"violations"`
+	Grade      *ImageGrade      `json:"grade,omitempty"`
+	Violations []*ScanViolation `json:"violations,omitempty"`
+	Errors     []*ScanError     `json:"errors,omitempty"`
+	InsertedAt *string          `json:"insertedAt,omitempty"`
+	UpdatedAt  *string          `json:"updatedAt,omitempty"`
 }
 
 type PageInfo struct {
-	// When paginating forwards, the cursor to continue.
-	EndCursor *string `json:"endCursor"`
-	// When paginating forwards, are there more items?
-	HasNextPage bool `json:"hasNextPage"`
 	// When paginating backwards, are there more items?
 	HasPreviousPage bool `json:"hasPreviousPage"`
+	// When paginating forwards, are there more items?
+	HasNextPage bool `json:"hasNextPage"`
 	// When paginating backwards, the cursor to continue.
-	StartCursor *string `json:"startCursor"`
+	StartCursor *string `json:"startCursor,omitempty"`
+	// When paginating forwards, the cursor to continue.
+	EndCursor *string `json:"endCursor,omitempty"`
+}
+
+type PaymentIntent struct {
+	ID            *string     `json:"id,omitempty"`
+	Description   *string     `json:"description,omitempty"`
+	ClientSecret  *string     `json:"clientSecret,omitempty"`
+	Amount        *int64      `json:"amount,omitempty"`
+	CaptureMethod *string     `json:"captureMethod,omitempty"`
+	Currency      *string     `json:"currency,omitempty"`
+	NextAction    *NextAction `json:"nextAction,omitempty"`
+	Status        *string     `json:"status,omitempty"`
+}
+
+type PaymentMethod struct {
+	ID        *string `json:"id,omitempty"`
+	Card      *Card   `json:"card,omitempty"`
+	Type      *string `json:"type,omitempty"`
+	IsDefault *bool   `json:"isDefault,omitempty"`
+}
+
+type PaymentMethodConnection struct {
+	PageInfo *PageInfo            `json:"pageInfo"`
+	Edges    []*PaymentMethodEdge `json:"edges,omitempty"`
+}
+
+type PaymentMethodEdge struct {
+	Node   *PaymentMethod `json:"node,omitempty"`
+	Cursor *string        `json:"cursor,omitempty"`
 }
 
 type PersistedToken struct {
-	Audits     *PersistedTokenAuditConnection `json:"audits"`
-	ID         *string                        `json:"id"`
-	InsertedAt *string                        `json:"insertedAt"`
-	Metrics    []*GeoMetric                   `json:"metrics"`
-	Token      *string                        `json:"token"`
-	UpdatedAt  *string                        `json:"updatedAt"`
+	ID         *string                        `json:"id,omitempty"`
+	Token      *string                        `json:"token,omitempty"`
+	Audits     *PersistedTokenAuditConnection `json:"audits,omitempty"`
+	Metrics    []*GeoMetric                   `json:"metrics,omitempty"`
+	InsertedAt *string                        `json:"insertedAt,omitempty"`
+	UpdatedAt  *string                        `json:"updatedAt,omitempty"`
 }
 
 type PersistedTokenAudit struct {
-	City       *string `json:"city"`
-	Count      *int64  `json:"count"`
-	Country    *string `json:"country"`
-	ID         *string `json:"id"`
-	InsertedAt *string `json:"insertedAt"`
-	IP         *string `json:"ip"`
-	Latitude   *string `json:"latitude"`
-	Longitude  *string `json:"longitude"`
-	Timestamp  *string `json:"timestamp"`
-	UpdatedAt  *string `json:"updatedAt"`
+	ID         *string `json:"id,omitempty"`
+	IP         *string `json:"ip,omitempty"`
+	Timestamp  *string `json:"timestamp,omitempty"`
+	Count      *int64  `json:"count,omitempty"`
+	City       *string `json:"city,omitempty"`
+	Country    *string `json:"country,omitempty"`
+	Latitude   *string `json:"latitude,omitempty"`
+	Longitude  *string `json:"longitude,omitempty"`
+	InsertedAt *string `json:"insertedAt,omitempty"`
+	UpdatedAt  *string `json:"updatedAt,omitempty"`
 }
 
 type PersistedTokenAuditConnection struct {
-	Edges    []*PersistedTokenAuditEdge `json:"edges"`
-	PageInfo PageInfo                   `json:"pageInfo"`
+	PageInfo *PageInfo                  `json:"pageInfo"`
+	Edges    []*PersistedTokenAuditEdge `json:"edges,omitempty"`
 }
 
 type PersistedTokenAuditEdge struct {
-	Cursor *string              `json:"cursor"`
-	Node   *PersistedTokenAudit `json:"node"`
+	Node   *PersistedTokenAudit `json:"node,omitempty"`
+	Cursor *string              `json:"cursor,omitempty"`
 }
 
 type PersistedTokenConnection struct {
-	Edges    []*PersistedTokenEdge `json:"edges"`
-	PageInfo PageInfo              `json:"pageInfo"`
+	PageInfo *PageInfo             `json:"pageInfo"`
+	Edges    []*PersistedTokenEdge `json:"edges,omitempty"`
 }
 
 type PersistedTokenEdge struct {
-	Cursor *string         `json:"cursor"`
-	Node   *PersistedToken `json:"node"`
+	Node   *PersistedToken `json:"node,omitempty"`
+	Cursor *string         `json:"cursor,omitempty"`
 }
 
 type Plan struct {
-	Cost          int64           `json:"cost"`
-	Default       *bool           `json:"default"`
 	ID            string          `json:"id"`
-	InsertedAt    *string         `json:"insertedAt"`
-	LineItems     *PlanLineItems  `json:"lineItems"`
-	Metadata      *PlanMetadata   `json:"metadata"`
 	Name          string          `json:"name"`
-	Period        *string         `json:"period"`
-	ServiceLevels []*ServiceLevel `json:"serviceLevels"`
-	UpdatedAt     *string         `json:"updatedAt"`
+	Default       *bool           `json:"default,omitempty"`
 	Visible       bool            `json:"visible"`
+	Cost          int64           `json:"cost"`
+	Period        *string         `json:"period,omitempty"`
+	LineItems     *PlanLineItems  `json:"lineItems,omitempty"`
+	Metadata      *PlanMetadata   `json:"metadata,omitempty"`
+	ServiceLevels []*ServiceLevel `json:"serviceLevels,omitempty"`
+	InsertedAt    *string         `json:"insertedAt,omitempty"`
+	UpdatedAt     *string         `json:"updatedAt,omitempty"`
 }
 
 type PlanAttributes struct {
+	Name          string                    `json:"name"`
 	Cost          int64                     `json:"cost"`
+	Period        string                    `json:"period"`
 	Default       *bool                     `json:"default,omitempty"`
 	LineItems     *PlanLineItemAttributes   `json:"lineItems,omitempty"`
 	Metadata      *PlanMetadataAttributes   `json:"metadata,omitempty"`
-	Name          string                    `json:"name"`
-	Period        string                    `json:"period"`
 	ServiceLevels []*ServiceLevelAttributes `json:"serviceLevels,omitempty"`
 }
 
 type PlanFeature struct {
-	Description string `json:"description"`
 	Name        string `json:"name"`
+	Description string `json:"description"`
 }
 
 type PlanFeatureAttributes struct {
-	Description string `json:"description"`
 	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+type PlanFeatures struct {
+	Vpn                *bool `json:"vpn,omitempty"`
+	UserManagement     *bool `json:"userManagement,omitempty"`
+	Audit              *bool `json:"audit,omitempty"`
+	DatabaseManagement *bool `json:"databaseManagement,omitempty"`
+	Cd                 *bool `json:"cd,omitempty"`
 }
 
 type PlanLineItemAttributes struct {
@@ -1255,359 +1629,471 @@ type PlanLineItemAttributes struct {
 }
 
 type PlanLineItems struct {
-	Included []*Limit    `json:"included"`
-	Items    []*LineItem `json:"items"`
+	Included []*Limit    `json:"included,omitempty"`
+	Items    []*LineItem `json:"items,omitempty"`
 }
 
 type PlanMetadata struct {
-	Features []*PlanFeature         `json:"features"`
-	Freeform map[string]interface{} `json:"freeform"`
+	Freeform map[string]interface{} `json:"freeform,omitempty"`
+	Features []*PlanFeature         `json:"features,omitempty"`
 }
 
 type PlanMetadataAttributes struct {
-	Features []*PlanFeatureAttributes `json:"features,omitempty"`
 	Freeform *string                  `json:"freeform,omitempty"`
+	Features []*PlanFeatureAttributes `json:"features,omitempty"`
 }
 
 type PlatformMetrics struct {
-	Clusters     *int64 `json:"clusters"`
-	Publishers   *int64 `json:"publishers"`
-	Repositories *int64 `json:"repositories"`
-	Rollouts     *int64 `json:"rollouts"`
+	Repositories *int64 `json:"repositories,omitempty"`
+	Rollouts     *int64 `json:"rollouts,omitempty"`
+	Clusters     *int64 `json:"clusters,omitempty"`
+	Publishers   *int64 `json:"publishers,omitempty"`
+}
+
+type PlatformPlan struct {
+	ID         string              `json:"id"`
+	Name       string              `json:"name"`
+	Visible    bool                `json:"visible"`
+	Cost       int64               `json:"cost"`
+	Period     PaymentPeriod       `json:"period"`
+	Enterprise *bool               `json:"enterprise,omitempty"`
+	Trial      *bool               `json:"trial,omitempty"`
+	Features   *PlanFeatures       `json:"features,omitempty"`
+	LineItems  []*PlatformPlanItem `json:"lineItems,omitempty"`
+	InsertedAt *string             `json:"insertedAt,omitempty"`
+	UpdatedAt  *string             `json:"updatedAt,omitempty"`
+}
+
+type PlatformPlanItem struct {
+	Name       string            `json:"name"`
+	Dimension  LineItemDimension `json:"dimension"`
+	ExternalID *string           `json:"externalId,omitempty"`
+	Cost       int64             `json:"cost"`
+	Period     PaymentPeriod     `json:"period"`
+}
+
+type PlatformSubscription struct {
+	ID            string                           `json:"id"`
+	ExternalID    *string                          `json:"externalId,omitempty"`
+	LineItems     []*PlatformSubscriptionLineItems `json:"lineItems,omitempty"`
+	Plan          *PlatformPlan                    `json:"plan,omitempty"`
+	TrialUntil    *string                          `json:"trialUntil,omitempty"`
+	LatestInvoice *Invoice                         `json:"latestInvoice,omitempty"`
+	InsertedAt    *string                          `json:"insertedAt,omitempty"`
+	UpdatedAt     *string                          `json:"updatedAt,omitempty"`
+}
+
+type PlatformSubscriptionLineItems struct {
+	Dimension  LineItemDimension `json:"dimension"`
+	Quantity   int64             `json:"quantity"`
+	ExternalID *string           `json:"externalId,omitempty"`
 }
 
 type PluralConfiguration struct {
-	GitCommit            *string `json:"gitCommit"`
-	Registry             *string `json:"registry"`
-	StripeConnectID      *string `json:"stripeConnectId"`
-	StripePublishableKey *string `json:"stripePublishableKey"`
+	StripeConnectID      *string `json:"stripeConnectId,omitempty"`
+	StripePublishableKey *string `json:"stripePublishableKey,omitempty"`
+	Registry             *string `json:"registry,omitempty"`
+	GitCommit            *string `json:"gitCommit,omitempty"`
 }
 
 type PolicyBinding struct {
-	Group      *Group  `json:"group"`
 	ID         string  `json:"id"`
-	InsertedAt *string `json:"insertedAt"`
-	UpdatedAt  *string `json:"updatedAt"`
-	User       *User   `json:"user"`
+	User       *User   `json:"user,omitempty"`
+	Group      *Group  `json:"group,omitempty"`
+	InsertedAt *string `json:"insertedAt,omitempty"`
+	UpdatedAt  *string `json:"updatedAt,omitempty"`
 }
 
 type Postmortem struct {
-	ActionItems []*ActionItem `json:"actionItems"`
-	Content     string        `json:"content"`
-	Creator     User          `json:"creator"`
 	ID          string        `json:"id"`
-	InsertedAt  *string       `json:"insertedAt"`
-	UpdatedAt   *string       `json:"updatedAt"`
+	Content     string        `json:"content"`
+	ActionItems []*ActionItem `json:"actionItems,omitempty"`
+	Creator     *User         `json:"creator"`
+	InsertedAt  *string       `json:"insertedAt,omitempty"`
+	UpdatedAt   *string       `json:"updatedAt,omitempty"`
 }
 
 type PostmortemAttributes struct {
-	ActionItems []*ActionItemAttributes `json:"actionItems,omitempty"`
 	Content     string                  `json:"content"`
+	ActionItems []*ActionItemAttributes `json:"actionItems,omitempty"`
 }
 
 type PublicKey struct {
+	ID         string  `json:"id"`
+	Name       string  `json:"name"`
 	Content    string  `json:"content"`
 	Digest     string  `json:"digest"`
-	ID         string  `json:"id"`
-	InsertedAt *string `json:"insertedAt"`
-	Name       string  `json:"name"`
-	UpdatedAt  *string `json:"updatedAt"`
-	User       User    `json:"user"`
+	User       *User   `json:"user"`
+	InsertedAt *string `json:"insertedAt,omitempty"`
+	UpdatedAt  *string `json:"updatedAt,omitempty"`
 }
 
 type PublicKeyAttributes struct {
-	Content string `json:"content"`
 	Name    string `json:"name"`
+	Content string `json:"content"`
 }
 
 type PublicKeyConnection struct {
-	Edges    []*PublicKeyEdge `json:"edges"`
-	PageInfo PageInfo         `json:"pageInfo"`
+	PageInfo *PageInfo        `json:"pageInfo"`
+	Edges    []*PublicKeyEdge `json:"edges,omitempty"`
 }
 
 type PublicKeyEdge struct {
-	Cursor *string    `json:"cursor"`
-	Node   *PublicKey `json:"node"`
+	Node   *PublicKey `json:"node,omitempty"`
+	Cursor *string    `json:"cursor,omitempty"`
 }
 
 type Publisher struct {
-	Address          *Address      `json:"address"`
-	Avatar           *string       `json:"avatar"`
-	BackgroundColor  *string       `json:"backgroundColor"`
-	BillingAccountID *string       `json:"billingAccountId"`
-	Description      *string       `json:"description"`
-	ID               *string       `json:"id"`
-	InsertedAt       *string       `json:"insertedAt"`
+	ID               *string       `json:"id,omitempty"`
 	Name             string        `json:"name"`
-	Owner            *User         `json:"owner"`
-	Phone            *string       `json:"phone"`
-	Repositories     []*Repository `json:"repositories"`
-	UpdatedAt        *string       `json:"updatedAt"`
+	Description      *string       `json:"description,omitempty"`
+	BillingAccountID *string       `json:"billingAccountId,omitempty"`
+	Phone            *string       `json:"phone,omitempty"`
+	Address          *Address      `json:"address,omitempty"`
+	Community        *Community    `json:"community,omitempty"`
+	Owner            *User         `json:"owner,omitempty"`
+	Avatar           *string       `json:"avatar,omitempty"`
+	BackgroundColor  *string       `json:"backgroundColor,omitempty"`
+	Repositories     []*Repository `json:"repositories,omitempty"`
+	InsertedAt       *string       `json:"insertedAt,omitempty"`
+	UpdatedAt        *string       `json:"updatedAt,omitempty"`
 }
 
 type PublisherAttributes struct {
-	Address     *AddressAttributes `json:"address,omitempty"`
-	Avatar      *string            `json:"avatar,omitempty"`
-	Description *string            `json:"description,omitempty"`
-	Name        *string            `json:"name,omitempty"`
-	Phone       *string            `json:"phone,omitempty"`
+	Name        *string              `json:"name,omitempty"`
+	Description *string              `json:"description,omitempty"`
+	Avatar      *string              `json:"avatar,omitempty"`
+	Phone       *string              `json:"phone,omitempty"`
+	Address     *AddressAttributes   `json:"address,omitempty"`
+	Community   *CommunityAttributes `json:"community,omitempty"`
 }
 
 type PublisherConnection struct {
-	Edges    []*PublisherEdge `json:"edges"`
-	PageInfo PageInfo         `json:"pageInfo"`
+	PageInfo *PageInfo        `json:"pageInfo"`
+	Edges    []*PublisherEdge `json:"edges,omitempty"`
 }
 
 type PublisherEdge struct {
-	Cursor *string    `json:"cursor"`
-	Node   *Publisher `json:"node"`
+	Node   *Publisher `json:"node,omitempty"`
+	Cursor *string    `json:"cursor,omitempty"`
 }
 
 type Reaction struct {
-	Creator    User            `json:"creator"`
-	InsertedAt *string         `json:"insertedAt"`
-	Message    IncidentMessage `json:"message"`
-	Name       string          `json:"name"`
-	UpdatedAt  *string         `json:"updatedAt"`
+	Name       string           `json:"name"`
+	Creator    *User            `json:"creator"`
+	Message    *IncidentMessage `json:"message"`
+	InsertedAt *string          `json:"insertedAt,omitempty"`
+	UpdatedAt  *string          `json:"updatedAt,omitempty"`
 }
 
 type Recipe struct {
-	Description        *string          `json:"description"`
 	ID                 string           `json:"id"`
-	InsertedAt         *string          `json:"insertedAt"`
 	Name               string           `json:"name"`
-	OidcSettings       *OidcSettings    `json:"oidcSettings"`
-	Private            *bool            `json:"private"`
-	Provider           *Provider        `json:"provider"`
-	RecipeDependencies []*Recipe        `json:"recipeDependencies"`
-	RecipeSections     []*RecipeSection `json:"recipeSections"`
-	Repository         *Repository      `json:"repository"`
-	Restricted         *bool            `json:"restricted"`
-	Tests              []*RecipeTest    `json:"tests"`
-	UpdatedAt          *string          `json:"updatedAt"`
+	Description        *string          `json:"description,omitempty"`
+	Provider           *Provider        `json:"provider,omitempty"`
+	OidcSettings       *OidcSettings    `json:"oidcSettings,omitempty"`
+	Private            *bool            `json:"private,omitempty"`
+	Restricted         *bool            `json:"restricted,omitempty"`
+	Primary            *bool            `json:"primary,omitempty"`
+	OidcEnabled        *bool            `json:"oidcEnabled,omitempty"`
+	Tests              []*RecipeTest    `json:"tests,omitempty"`
+	Repository         *Repository      `json:"repository,omitempty"`
+	RecipeSections     []*RecipeSection `json:"recipeSections,omitempty"`
+	RecipeDependencies []*Recipe        `json:"recipeDependencies,omitempty"`
+	InsertedAt         *string          `json:"insertedAt,omitempty"`
+	UpdatedAt          *string          `json:"updatedAt,omitempty"`
 }
 
 type RecipeAttributes struct {
-	Dependencies []*RecipeReference         `json:"dependencies,omitempty"`
-	Description  *string                    `json:"description,omitempty"`
 	Name         string                     `json:"name"`
+	Description  *string                    `json:"description,omitempty"`
+	Provider     *Provider                  `json:"provider,omitempty"`
+	Tests        []*RecipeTestAttributes    `json:"tests,omitempty"`
+	Sections     []*RecipeSectionAttributes `json:"sections,omitempty"`
+	Dependencies []*RecipeReference         `json:"dependencies,omitempty"`
 	OidcSettings *OidcSettingsAttributes    `json:"oidcSettings,omitempty"`
 	Private      *bool                      `json:"private,omitempty"`
-	Provider     *Provider                  `json:"provider,omitempty"`
+	Primary      *bool                      `json:"primary,omitempty"`
 	Restricted   *bool                      `json:"restricted,omitempty"`
-	Sections     []*RecipeSectionAttributes `json:"sections,omitempty"`
-	Tests        []*RecipeTestAttributes    `json:"tests,omitempty"`
 }
 
 type RecipeCondition struct {
 	Field     string    `json:"field"`
+	Value     *string   `json:"value,omitempty"`
 	Operation Operation `json:"operation"`
-	Value     *string   `json:"value"`
 }
 
 type RecipeConditionAttributes struct {
 	Field     string    `json:"field"`
-	Operation Operation `json:"operation"`
 	Value     *string   `json:"value,omitempty"`
+	Operation Operation `json:"operation"`
 }
 
 type RecipeConfiguration struct {
-	Args          []*string         `json:"args"`
-	Condition     *RecipeCondition  `json:"condition"`
-	Default       *string           `json:"default"`
-	Documentation *string           `json:"documentation"`
-	FunctionName  *string           `json:"functionName"`
-	Longform      *string           `json:"longform"`
-	Name          *string           `json:"name"`
-	Optional      *bool             `json:"optional"`
-	Placeholder   *string           `json:"placeholder"`
-	Type          *Datatype         `json:"type"`
-	Validation    *RecipeValidation `json:"validation"`
+	Type          *Datatype         `json:"type,omitempty"`
+	Name          *string           `json:"name,omitempty"`
+	Default       *string           `json:"default,omitempty"`
+	Documentation *string           `json:"documentation,omitempty"`
+	Placeholder   *string           `json:"placeholder,omitempty"`
+	Longform      *string           `json:"longform,omitempty"`
+	Optional      *bool             `json:"optional,omitempty"`
+	Condition     *RecipeCondition  `json:"condition,omitempty"`
+	Validation    *RecipeValidation `json:"validation,omitempty"`
+	FunctionName  *string           `json:"functionName,omitempty"`
+	Args          []*string         `json:"args,omitempty"`
 }
 
 type RecipeConfigurationAttributes struct {
-	Condition     *RecipeConditionAttributes  `json:"condition,omitempty"`
+	Type          Datatype                    `json:"type"`
+	Name          string                      `json:"name"`
 	Default       *string                     `json:"default,omitempty"`
 	Documentation *string                     `json:"documentation,omitempty"`
-	FunctionName  *string                     `json:"functionName,omitempty"`
 	Longform      *string                     `json:"longform,omitempty"`
-	Name          string                      `json:"name"`
-	Optional      *bool                       `json:"optional,omitempty"`
 	Placeholder   *string                     `json:"placeholder,omitempty"`
-	Type          Datatype                    `json:"type"`
+	Condition     *RecipeConditionAttributes  `json:"condition,omitempty"`
 	Validation    *RecipeValidationAttributes `json:"validation,omitempty"`
+	FunctionName  *string                     `json:"functionName,omitempty"`
+	Optional      *bool                       `json:"optional,omitempty"`
 }
 
 type RecipeConnection struct {
-	Edges    []*RecipeEdge `json:"edges"`
-	PageInfo PageInfo      `json:"pageInfo"`
+	PageInfo *PageInfo     `json:"pageInfo"`
+	Edges    []*RecipeEdge `json:"edges,omitempty"`
 }
 
 type RecipeEdge struct {
-	Cursor *string `json:"cursor"`
-	Node   *Recipe `json:"node"`
+	Node   *Recipe `json:"node,omitempty"`
+	Cursor *string `json:"cursor,omitempty"`
 }
 
 type RecipeItem struct {
-	Chart         *Chart                 `json:"chart"`
-	Configuration []*RecipeConfiguration `json:"configuration"`
-	ID            *string                `json:"id"`
-	InsertedAt    *string                `json:"insertedAt"`
-	RecipeSection *RecipeSection         `json:"recipeSection"`
-	Terraform     *Terraform             `json:"terraform"`
-	UpdatedAt     *string                `json:"updatedAt"`
+	ID            *string                `json:"id,omitempty"`
+	Chart         *Chart                 `json:"chart,omitempty"`
+	Terraform     *Terraform             `json:"terraform,omitempty"`
+	RecipeSection *RecipeSection         `json:"recipeSection,omitempty"`
+	Configuration []*RecipeConfiguration `json:"configuration,omitempty"`
+	InsertedAt    *string                `json:"insertedAt,omitempty"`
+	UpdatedAt     *string                `json:"updatedAt,omitempty"`
 }
 
 type RecipeItemAttributes struct {
-	Configuration []*RecipeConfigurationAttributes `json:"configuration,omitempty"`
 	Name          string                           `json:"name"`
 	Type          RecipeItemType                   `json:"type"`
+	Configuration []*RecipeConfigurationAttributes `json:"configuration,omitempty"`
 }
 
 type RecipeReference struct {
-	Name string `json:"name"`
 	Repo string `json:"repo"`
+	Name string `json:"name"`
 }
 
 type RecipeSection struct {
-	Configuration []*RecipeConfiguration `json:"configuration"`
-	ID            *string                `json:"id"`
-	Index         *int64                 `json:"index"`
-	InsertedAt    *string                `json:"insertedAt"`
-	Recipe        *Recipe                `json:"recipe"`
-	RecipeItems   []*RecipeItem          `json:"recipeItems"`
-	Repository    *Repository            `json:"repository"`
-	UpdatedAt     *string                `json:"updatedAt"`
+	ID            *string                `json:"id,omitempty"`
+	Repository    *Repository            `json:"repository,omitempty"`
+	Recipe        *Recipe                `json:"recipe,omitempty"`
+	Index         *int64                 `json:"index,omitempty"`
+	RecipeItems   []*RecipeItem          `json:"recipeItems,omitempty"`
+	Configuration []*RecipeConfiguration `json:"configuration,omitempty"`
+	InsertedAt    *string                `json:"insertedAt,omitempty"`
+	UpdatedAt     *string                `json:"updatedAt,omitempty"`
 }
 
 type RecipeSectionAttributes struct {
-	Configuration []*RecipeConfigurationAttributes `json:"configuration,omitempty"`
-	Items         []*RecipeItemAttributes          `json:"items,omitempty"`
 	Name          string                           `json:"name"`
+	Items         []*RecipeItemAttributes          `json:"items,omitempty"`
+	Configuration []*RecipeConfigurationAttributes `json:"configuration,omitempty"`
 }
 
 type RecipeTest struct {
-	Args    []*TestArgument `json:"args"`
-	Message *string         `json:"message"`
-	Name    string          `json:"name"`
 	Type    TestType        `json:"type"`
+	Name    string          `json:"name"`
+	Message *string         `json:"message,omitempty"`
+	Args    []*TestArgument `json:"args,omitempty"`
 }
 
 type RecipeTestAttributes struct {
-	Args    []*TestArgumentAttributes `json:"args,omitempty"`
+	Type    TestType                  `json:"type"`
 	Message *string                   `json:"message,omitempty"`
 	Name    string                    `json:"name"`
-	Type    TestType                  `json:"type"`
+	Args    []*TestArgumentAttributes `json:"args,omitempty"`
 }
 
 type RecipeValidation struct {
-	Message string         `json:"message"`
-	Regex   *string        `json:"regex"`
 	Type    ValidationType `json:"type"`
+	Regex   *string        `json:"regex,omitempty"`
+	Message string         `json:"message"`
 }
 
 type RecipeValidationAttributes struct {
-	Message string         `json:"message"`
-	Regex   *string        `json:"regex,omitempty"`
 	Type    ValidationType `json:"type"`
+	Regex   *string        `json:"regex,omitempty"`
+	Message string         `json:"message"`
 }
 
+type RedirectToURL struct {
+	URL       *string `json:"url,omitempty"`
+	ReturnURL *string `json:"returnUrl,omitempty"`
+}
+
+// Container for all resources to create an application.
 type Repository struct {
-	Artifacts     []*Artifact            `json:"artifacts"`
-	Category      *Category              `json:"category"`
-	Community     *Community             `json:"community"`
-	DarkIcon      *string                `json:"darkIcon"`
-	DefaultTag    *string                `json:"defaultTag"`
-	Description   *string                `json:"description"`
-	Documentation *string                `json:"documentation"`
-	Editable      *bool                  `json:"editable"`
-	GitURL        *string                `json:"gitUrl"`
-	Homepage      *string                `json:"homepage"`
-	Icon          *string                `json:"icon"`
-	ID            string                 `json:"id"`
-	InsertedAt    *string                `json:"insertedAt"`
-	Installation  *Installation          `json:"installation"`
-	License       *License               `json:"license"`
-	MainBranch    *string                `json:"mainBranch"`
-	Name          string                 `json:"name"`
-	Notes         *string                `json:"notes"`
-	OauthSettings *OauthSettings         `json:"oauthSettings"`
-	Plans         []*Plan                `json:"plans"`
-	Private       *bool                  `json:"private"`
-	PublicKey     *string                `json:"publicKey"`
-	Publisher     *Publisher             `json:"publisher"`
-	Readme        *string                `json:"readme"`
-	Recipes       []*Recipe              `json:"recipes"`
-	Secrets       map[string]interface{} `json:"secrets"`
-	Tags          []*Tag                 `json:"tags"`
-	UpdatedAt     *string                `json:"updatedAt"`
-	Verified      *bool                  `json:"verified"`
+	// The application's ID.
+	ID string `json:"id"`
+	// The name of the application.
+	Name string `json:"name"`
+	// The description of the application.
+	Description *string `json:"description,omitempty"`
+	// The documentation of the application.
+	Documentation *string `json:"documentation,omitempty"`
+	// The category of the application.
+	Category *Category `json:"category,omitempty"`
+	// release status of the repository
+	ReleaseStatus *ReleaseStatus `json:"releaseStatus,omitempty"`
+	// Whether the application is private.
+	Private *bool `json:"private,omitempty"`
+	// Whether the application is verified.
+	Verified *bool `json:"verified,omitempty"`
+	// Whether the application is trending.
+	Trending *bool `json:"trending,omitempty"`
+	// Notes about the application rendered after deploying and displayed to the user.
+	Notes *string `json:"notes,omitempty"`
+	// The default tag to deploy.
+	DefaultTag *string `json:"defaultTag,omitempty"`
+	// The git URL of the application.
+	GitURL *string `json:"gitUrl,omitempty"`
+	// The main branch of the application.
+	MainBranch *string `json:"mainBranch,omitempty"`
+	// The README of the application.
+	Readme *string `json:"readme,omitempty"`
+	// The license of the application.
+	License *License `json:"license,omitempty"`
+	// The community links of the application.
+	Community *Community `json:"community,omitempty"`
+	// The homepage of the application.
+	Homepage *string `json:"homepage,omitempty"`
+	// The application publisher.
+	Publisher *Publisher `json:"publisher,omitempty"`
+	// The available plans for the application.
+	Plans []*Plan `json:"plans,omitempty"`
+	// The tags of the application.
+	Tags []*Tag `json:"tags,omitempty"`
+	// The artifacts of the application.
+	Artifacts []*Artifact `json:"artifacts,omitempty"`
+	// The recipes used to install the application.
+	Recipes []*Recipe `json:"recipes,omitempty"`
+	// The OAuth settings for the application.
+	OauthSettings *OauthSettings `json:"oauthSettings,omitempty"`
+	Icon          *string        `json:"icon,omitempty"`
+	DarkIcon      *string        `json:"darkIcon,omitempty"`
+	// The external contributors to this repository
+	Contributors []*Contributor `json:"contributors,omitempty"`
+	// The installation of the application by a user.
+	Installation *Installation `json:"installation,omitempty"`
+	// version tags that can be followed to control upgrade flow
+	UpgradeChannels []*string `json:"upgradeChannels,omitempty"`
+	// If the application can be edited by the current user.
+	Editable *bool `json:"editable,omitempty"`
+	// A map of secrets of the application.
+	Secrets map[string]interface{} `json:"secrets,omitempty"`
+	// The application's public key.
+	PublicKey *string `json:"publicKey,omitempty"`
+	// The documentation of the application.
+	Docs       []*FileContent `json:"docs,omitempty"`
+	InsertedAt *string        `json:"insertedAt,omitempty"`
+	UpdatedAt  *string        `json:"updatedAt,omitempty"`
 }
 
+// Input for creating or updating an application's attributes.
 type RepositoryAttributes struct {
-	Category                      *Category                     `json:"category,omitempty"`
-	Community                     *CommunityAttributes          `json:"community,omitempty"`
-	DarkIcon                      *string                       `json:"darkIcon,omitempty"`
-	DefaultTag                    *string                       `json:"defaultTag,omitempty"`
-	Description                   *string                       `json:"description,omitempty"`
-	Documentation                 *string                       `json:"documentation,omitempty"`
-	GitURL                        *string                       `json:"gitUrl,omitempty"`
-	Homepage                      *string                       `json:"homepage,omitempty"`
-	Icon                          *string                       `json:"icon,omitempty"`
+	// The name of the application.
+	Name *string `json:"name,omitempty"`
+	// A short description of the application.
+	Description *string `json:"description,omitempty"`
+	// A link to the application's documentation.
+	Documentation *string `json:"documentation,omitempty"`
+	// The category of the application.
+	Category *Category `json:"category,omitempty"`
+	// A YAML object of secrets.
+	Secrets *string `json:"secrets,omitempty"`
+	// release status of the repository
+	ReleaseStatus *ReleaseStatus `json:"releaseStatus,omitempty"`
+	// The application's icon.
+	Icon *string `json:"icon,omitempty"`
+	// The application's dark icon.
+	DarkIcon *string `json:"darkIcon,omitempty"`
+	// The application's documentation.
+	Docs *string `json:"docs,omitempty"`
+	// The application's tags.
+	Tags []*TagAttributes `json:"tags,omitempty"`
+	// Whether the application is private.
+	Private *bool `json:"private,omitempty"`
+	// Whether the application is verified.
+	Verified *bool `json:"verified,omitempty"`
+	// Whether the application is trending.
+	Trending *bool `json:"trending,omitempty"`
+	// Notes about the application rendered after deploying and displayed to the user.
+	Notes *string `json:"notes,omitempty"`
+	// The default tag to use when deploying the application.
+	DefaultTag *string `json:"defaultTag,omitempty"`
+	// The application's git URL.
+	GitURL *string `json:"gitUrl,omitempty"`
+	// The application's homepage.
+	Homepage *string `json:"homepage,omitempty"`
+	// The application's README.
+	Readme *string `json:"readme,omitempty"`
+	// List of emails of external users contributing to this repository and who will be granted access
+	Contributors []*string `json:"contributors,omitempty"`
+	// The application's OAuth settings.
+	OauthSettings *OauthSettingsAttributes `json:"oauthSettings,omitempty"`
+	// The application's integration resource definition.
 	IntegrationResourceDefinition *ResourceDefinitionAttributes `json:"integrationResourceDefinition,omitempty"`
-	Name                          *string                       `json:"name,omitempty"`
-	Notes                         *string                       `json:"notes,omitempty"`
-	OauthSettings                 *OauthSettingsAttributes      `json:"oauthSettings,omitempty"`
-	Private                       *bool                         `json:"private,omitempty"`
-	Readme                        *string                       `json:"readme,omitempty"`
-	Secrets                       *string                       `json:"secrets,omitempty"`
-	Tags                          []*TagAttributes              `json:"tags,omitempty"`
-	Verified                      *bool                         `json:"verified,omitempty"`
+	// The application's community links.
+	Community *CommunityAttributes `json:"community,omitempty"`
 }
 
 type RepositoryConnection struct {
-	Edges    []*RepositoryEdge `json:"edges"`
-	PageInfo PageInfo          `json:"pageInfo"`
+	PageInfo *PageInfo         `json:"pageInfo"`
+	Edges    []*RepositoryEdge `json:"edges,omitempty"`
 }
 
 type RepositoryEdge struct {
-	Cursor *string     `json:"cursor"`
-	Node   *Repository `json:"node"`
+	Node   *Repository `json:"node,omitempty"`
+	Cursor *string     `json:"cursor,omitempty"`
 }
 
 type RepositorySubscription struct {
-	CustomerID   *string                `json:"customerId"`
-	ExternalID   *string                `json:"externalId"`
 	ID           string                 `json:"id"`
-	Installation *Installation          `json:"installation"`
-	Invoices     *InvoiceConnection     `json:"invoices"`
-	LineItems    *SubscriptionLineItems `json:"lineItems"`
-	Plan         *Plan                  `json:"plan"`
+	ExternalID   *string                `json:"externalId,omitempty"`
+	CustomerID   *string                `json:"customerId,omitempty"`
+	LineItems    *SubscriptionLineItems `json:"lineItems,omitempty"`
+	Installation *Installation          `json:"installation,omitempty"`
+	Plan         *Plan                  `json:"plan,omitempty"`
+	Invoices     *InvoiceConnection     `json:"invoices,omitempty"`
 }
 
 type RepositorySubscriptionConnection struct {
-	Edges    []*RepositorySubscriptionEdge `json:"edges"`
-	PageInfo PageInfo                      `json:"pageInfo"`
+	PageInfo *PageInfo                     `json:"pageInfo"`
+	Edges    []*RepositorySubscriptionEdge `json:"edges,omitempty"`
 }
 
 type RepositorySubscriptionEdge struct {
-	Cursor *string                 `json:"cursor"`
-	Node   *RepositorySubscription `json:"node"`
+	Node   *RepositorySubscription `json:"node,omitempty"`
+	Cursor *string                 `json:"cursor,omitempty"`
 }
 
 type ResetToken struct {
-	Email      string         `json:"email"`
-	ExternalID string         `json:"externalId"`
 	ID         string         `json:"id"`
-	InsertedAt *string        `json:"insertedAt"`
+	ExternalID string         `json:"externalId"`
 	Type       ResetTokenType `json:"type"`
-	UpdatedAt  *string        `json:"updatedAt"`
-	User       User           `json:"user"`
+	User       *User          `json:"user"`
+	Email      string         `json:"email"`
+	InsertedAt *string        `json:"insertedAt,omitempty"`
+	UpdatedAt  *string        `json:"updatedAt,omitempty"`
 }
 
 type ResetTokenAttributes struct {
-	Email *string        `json:"email,omitempty"`
 	Type  ResetTokenType `json:"type"`
+	Email *string        `json:"email,omitempty"`
 }
 
 type ResetTokenRealization struct {
@@ -1620,45 +2106,45 @@ type ResourceDefinitionAttributes struct {
 }
 
 type Role struct {
-	Account      *Account       `json:"account"`
-	Description  *string        `json:"description"`
 	ID           string         `json:"id"`
-	InsertedAt   *string        `json:"insertedAt"`
 	Name         string         `json:"name"`
-	Permissions  []*Permission  `json:"permissions"`
-	Repositories []*string      `json:"repositories"`
-	RoleBindings []*RoleBinding `json:"roleBindings"`
-	UpdatedAt    *string        `json:"updatedAt"`
+	Description  *string        `json:"description,omitempty"`
+	Repositories []*string      `json:"repositories,omitempty"`
+	Permissions  []*Permission  `json:"permissions,omitempty"`
+	RoleBindings []*RoleBinding `json:"roleBindings,omitempty"`
+	Account      *Account       `json:"account,omitempty"`
+	InsertedAt   *string        `json:"insertedAt,omitempty"`
+	UpdatedAt    *string        `json:"updatedAt,omitempty"`
 }
 
 type RoleAttributes struct {
-	Description  *string              `json:"description,omitempty"`
 	Name         *string              `json:"name,omitempty"`
-	Permissions  []*Permission        `json:"permissions,omitempty"`
+	Description  *string              `json:"description,omitempty"`
 	Repositories []*string            `json:"repositories,omitempty"`
 	RoleBindings []*BindingAttributes `json:"roleBindings,omitempty"`
+	Permissions  []*Permission        `json:"permissions,omitempty"`
 }
 
 type RoleBinding struct {
-	Group      *Group  `json:"group"`
 	ID         string  `json:"id"`
-	InsertedAt *string `json:"insertedAt"`
-	UpdatedAt  *string `json:"updatedAt"`
-	User       *User   `json:"user"`
+	User       *User   `json:"user,omitempty"`
+	Group      *Group  `json:"group,omitempty"`
+	InsertedAt *string `json:"insertedAt,omitempty"`
+	UpdatedAt  *string `json:"updatedAt,omitempty"`
 }
 
 type RoleConnection struct {
-	Edges    []*RoleEdge `json:"edges"`
-	PageInfo PageInfo    `json:"pageInfo"`
+	PageInfo *PageInfo   `json:"pageInfo"`
+	Edges    []*RoleEdge `json:"edges,omitempty"`
 }
 
 type RoleEdge struct {
-	Cursor *string `json:"cursor"`
-	Node   *Role   `json:"node"`
+	Node   *Role   `json:"node,omitempty"`
+	Cursor *string `json:"cursor,omitempty"`
 }
 
 type Roles struct {
-	Admin *bool `json:"admin"`
+	Admin *bool `json:"admin,omitempty"`
 }
 
 type RolesAttributes struct {
@@ -1666,83 +2152,84 @@ type RolesAttributes struct {
 }
 
 type Rollout struct {
-	Count      *int64        `json:"count"`
-	Cursor     *string       `json:"cursor"`
-	Event      *string       `json:"event"`
-	Heartbeat  *string       `json:"heartbeat"`
 	ID         string        `json:"id"`
-	InsertedAt *string       `json:"insertedAt"`
-	Repository *Repository   `json:"repository"`
 	Status     RolloutStatus `json:"status"`
-	UpdatedAt  *string       `json:"updatedAt"`
+	Heartbeat  *string       `json:"heartbeat,omitempty"`
+	Cursor     *string       `json:"cursor,omitempty"`
+	Count      *int64        `json:"count,omitempty"`
+	Event      *string       `json:"event,omitempty"`
+	Repository *Repository   `json:"repository,omitempty"`
+	InsertedAt *string       `json:"insertedAt,omitempty"`
+	UpdatedAt  *string       `json:"updatedAt,omitempty"`
 }
 
 type RolloutConnection struct {
-	Edges    []*RolloutEdge `json:"edges"`
-	PageInfo PageInfo       `json:"pageInfo"`
+	PageInfo *PageInfo      `json:"pageInfo"`
+	Edges    []*RolloutEdge `json:"edges,omitempty"`
 }
 
 type RolloutDelta struct {
-	Delta   *Delta   `json:"delta"`
-	Payload *Rollout `json:"payload"`
+	Delta   *Delta   `json:"delta,omitempty"`
+	Payload *Rollout `json:"payload,omitempty"`
 }
 
 type RolloutEdge struct {
-	Cursor *string  `json:"cursor"`
-	Node   *Rollout `json:"node"`
+	Node   *Rollout `json:"node,omitempty"`
+	Cursor *string  `json:"cursor,omitempty"`
+}
+
+type RootMutationType struct {
+}
+
+type RootQueryType struct {
 }
 
 type RootSubscriptionType struct {
-	IncidentDelta        *IncidentDelta        `json:"incidentDelta"`
-	IncidentMessageDelta *IncidentMessageDelta `json:"incidentMessageDelta"`
-	Notification         *Notification         `json:"notification"`
-	RolloutDelta         *RolloutDelta         `json:"rolloutDelta"`
-	TestDelta            *TestDelta            `json:"testDelta"`
-	TestLogs             *StepLogs             `json:"testLogs"`
-	Upgrade              *Upgrade              `json:"upgrade"`
-	UpgradeQueueDelta    *UpgradeQueueDelta    `json:"upgradeQueueDelta"`
 }
 
 type ScaffoldFile struct {
-	Content *string `json:"content"`
-	Path    *string `json:"path"`
+	Path    *string `json:"path,omitempty"`
+	Content *string `json:"content,omitempty"`
 }
 
 type ScanError struct {
-	Message *string `json:"message"`
+	Message *string `json:"message,omitempty"`
 }
 
 type ScanViolation struct {
-	Category     *string    `json:"category"`
-	Description  *string    `json:"description"`
-	File         *string    `json:"file"`
-	InsertedAt   *string    `json:"insertedAt"`
-	Line         *int64     `json:"line"`
-	ResourceName *string    `json:"resourceName"`
-	ResourceType *string    `json:"resourceType"`
-	RuleID       *string    `json:"ruleId"`
-	RuleName     *string    `json:"ruleName"`
-	Severity     *VulnGrade `json:"severity"`
-	UpdatedAt    *string    `json:"updatedAt"`
+	RuleName     *string    `json:"ruleName,omitempty"`
+	Description  *string    `json:"description,omitempty"`
+	RuleID       *string    `json:"ruleId,omitempty"`
+	Severity     *VulnGrade `json:"severity,omitempty"`
+	Category     *string    `json:"category,omitempty"`
+	ResourceName *string    `json:"resourceName,omitempty"`
+	ResourceType *string    `json:"resourceType,omitempty"`
+	Line         *int64     `json:"line,omitempty"`
+	File         *string    `json:"file,omitempty"`
+	InsertedAt   *string    `json:"insertedAt,omitempty"`
+	UpdatedAt    *string    `json:"updatedAt,omitempty"`
 }
 
 type ScmAttributes struct {
-	Name     string       `json:"name"`
-	Org      *string      `json:"org,omitempty"`
-	Provider *ScmProvider `json:"provider,omitempty"`
-	Token    string       `json:"token"`
+	Provider   *ScmProvider `json:"provider,omitempty"`
+	Token      *string      `json:"token,omitempty"`
+	Name       *string      `json:"name,omitempty"`
+	Org        *string      `json:"org,omitempty"`
+	GitURL     *string      `json:"gitUrl,omitempty"`
+	PublicKey  *string      `json:"publicKey,omitempty"`
+	PrivateKey *string      `json:"privateKey,omitempty"`
 }
 
 type ServiceAccountAttributes struct {
+	Name                *string                        `json:"name,omitempty"`
 	Email               *string                        `json:"email,omitempty"`
 	ImpersonationPolicy *ImpersonationPolicyAttributes `json:"impersonationPolicy,omitempty"`
-	Name                *string                        `json:"name,omitempty"`
 }
 
 type ServiceLevel struct {
-	MaxSeverity  *int64 `json:"maxSeverity"`
-	MinSeverity  *int64 `json:"minSeverity"`
-	ResponseTime *int64 `json:"responseTime"`
+	MaxSeverity  *int64 `json:"maxSeverity,omitempty"`
+	MinSeverity  *int64 `json:"minSeverity,omitempty"`
+	ResponseTime *int64 `json:"responseTime,omitempty"`
 }
 
 type ServiceLevelAttributes struct {
@@ -1751,84 +2238,113 @@ type ServiceLevelAttributes struct {
 	ResponseTime *int64 `json:"responseTime,omitempty"`
 }
 
+type SetupIntent struct {
+	ID                 *string     `json:"id,omitempty"`
+	ClientSecret       *string     `json:"clientSecret,omitempty"`
+	NextAction         *NextAction `json:"nextAction,omitempty"`
+	PaymentMethodTypes []*string   `json:"paymentMethodTypes,omitempty"`
+	Status             *string     `json:"status,omitempty"`
+}
+
+type ShellConfiguration struct {
+	Workspace            *ShellWorkspace        `json:"workspace,omitempty"`
+	Git                  *GitConfiguration      `json:"git,omitempty"`
+	ContextConfiguration map[string]interface{} `json:"contextConfiguration,omitempty"`
+	Buckets              []*string              `json:"buckets,omitempty"`
+	Domains              []*string              `json:"domains,omitempty"`
+}
+
 type ShellCredentialsAttributes struct {
-	Aws *AwsShellCredentialsAttributes `json:"aws,omitempty"`
-	Gcp *GcpShellCredentialsAttributes `json:"gcp,omitempty"`
+	Aws   *AwsShellCredentialsAttributes   `json:"aws,omitempty"`
+	Gcp   *GcpShellCredentialsAttributes   `json:"gcp,omitempty"`
+	Azure *AzureShellCredentialsAttributes `json:"azure,omitempty"`
 }
 
 type ShellStatus struct {
-	ContainersReady *bool `json:"containersReady"`
-	Initialized     *bool `json:"initialized"`
-	PodScheduled    *bool `json:"podScheduled"`
-	Ready           *bool `json:"ready"`
+	Ready           *bool `json:"ready,omitempty"`
+	Initialized     *bool `json:"initialized,omitempty"`
+	ContainersReady *bool `json:"containersReady,omitempty"`
+	PodScheduled    *bool `json:"podScheduled,omitempty"`
+}
+
+type ShellWorkspace struct {
+	Network      *NetworkConfiguration `json:"network,omitempty"`
+	BucketPrefix *string               `json:"bucketPrefix,omitempty"`
+	Cluster      *string               `json:"cluster,omitempty"`
+	Region       *string               `json:"region,omitempty"`
 }
 
 type SlimSubscription struct {
 	ID        string                 `json:"id"`
-	LineItems *SubscriptionLineItems `json:"lineItems"`
-	Plan      *Plan                  `json:"plan"`
+	LineItems *SubscriptionLineItems `json:"lineItems,omitempty"`
+	Plan      *Plan                  `json:"plan,omitempty"`
 }
 
 type SpecificationAttributes struct {
-	Inner    *SpecDatatype              `json:"inner,omitempty"`
 	Name     string                     `json:"name"`
-	Required *bool                      `json:"required,omitempty"`
-	Spec     []*SpecificationAttributes `json:"spec,omitempty"`
 	Type     SpecDatatype               `json:"type"`
+	Inner    *SpecDatatype              `json:"inner,omitempty"`
+	Spec     []*SpecificationAttributes `json:"spec,omitempty"`
+	Required *bool                      `json:"required,omitempty"`
 }
 
 type Stack struct {
-	Bundles     []*Recipe          `json:"bundles"`
-	Collections []*StackCollection `json:"collections"`
-	Creator     *User              `json:"creator"`
-	Description *string            `json:"description"`
-	Featured    *bool              `json:"featured"`
 	ID          string             `json:"id"`
-	InsertedAt  *string            `json:"insertedAt"`
 	Name        string             `json:"name"`
-	UpdatedAt   *string            `json:"updatedAt"`
+	Description *string            `json:"description,omitempty"`
+	Featured    *bool              `json:"featured,omitempty"`
+	Community   *Community         `json:"community,omitempty"`
+	DisplayName *string            `json:"displayName,omitempty"`
+	Collections []*StackCollection `json:"collections,omitempty"`
+	Creator     *User              `json:"creator,omitempty"`
+	Bundles     []*Recipe          `json:"bundles,omitempty"`
+	Sections    []*RecipeSection   `json:"sections,omitempty"`
+	InsertedAt  *string            `json:"insertedAt,omitempty"`
+	UpdatedAt   *string            `json:"updatedAt,omitempty"`
 }
 
 type StackAttributes struct {
-	Collections []*StackCollectionAttributes `json:"collections,omitempty"`
+	Name        string                       `json:"name"`
 	Description *string                      `json:"description,omitempty"`
 	Featured    *bool                        `json:"featured,omitempty"`
-	Name        string                       `json:"name"`
+	DisplayName *string                      `json:"displayName,omitempty"`
+	Collections []*StackCollectionAttributes `json:"collections,omitempty"`
+	Community   *CommunityAttributes         `json:"community,omitempty"`
 }
 
 type StackCollection struct {
-	Bundles    []*StackRecipe `json:"bundles"`
 	ID         string         `json:"id"`
-	InsertedAt *string        `json:"insertedAt"`
 	Provider   Provider       `json:"provider"`
-	UpdatedAt  *string        `json:"updatedAt"`
+	Bundles    []*StackRecipe `json:"bundles,omitempty"`
+	InsertedAt *string        `json:"insertedAt,omitempty"`
+	UpdatedAt  *string        `json:"updatedAt,omitempty"`
 }
 
 type StackCollectionAttributes struct {
-	Bundles  []*RecipeReference `json:"bundles,omitempty"`
 	Provider Provider           `json:"provider"`
+	Bundles  []*RecipeReference `json:"bundles,omitempty"`
 }
 
 type StackConnection struct {
-	Edges    []*StackEdge `json:"edges"`
-	PageInfo PageInfo     `json:"pageInfo"`
+	PageInfo *PageInfo    `json:"pageInfo"`
+	Edges    []*StackEdge `json:"edges,omitempty"`
 }
 
 type StackEdge struct {
-	Cursor *string `json:"cursor"`
-	Node   *Stack  `json:"node"`
+	Node   *Stack  `json:"node,omitempty"`
+	Cursor *string `json:"cursor,omitempty"`
 }
 
 type StackRecipe struct {
 	ID         string  `json:"id"`
-	InsertedAt *string `json:"insertedAt"`
-	Recipe     Recipe  `json:"recipe"`
-	UpdatedAt  *string `json:"updatedAt"`
+	Recipe     *Recipe `json:"recipe"`
+	InsertedAt *string `json:"insertedAt,omitempty"`
+	UpdatedAt  *string `json:"updatedAt,omitempty"`
 }
 
 type StepLogs struct {
-	Logs []*string `json:"logs"`
-	Step *TestStep `json:"step"`
+	Step *TestStep `json:"step,omitempty"`
+	Logs []*string `json:"logs,omitempty"`
 }
 
 type SubscriptionAttributes struct {
@@ -1840,7 +2356,7 @@ type SubscriptionLineItemAttributes struct {
 }
 
 type SubscriptionLineItems struct {
-	Items []*Limit `json:"items"`
+	Items []*Limit `json:"items,omitempty"`
 }
 
 type Tag struct {
@@ -1853,46 +2369,46 @@ type TagAttributes struct {
 }
 
 type Terraform struct {
-	Dependencies   *Dependencies          `json:"dependencies"`
-	Description    *string                `json:"description"`
-	Editable       *bool                  `json:"editable"`
-	ID             *string                `json:"id"`
-	InsertedAt     *string                `json:"insertedAt"`
-	Installation   *TerraformInstallation `json:"installation"`
-	LatestVersion  *string                `json:"latestVersion"`
-	Name           *string                `json:"name"`
-	Package        *string                `json:"package"`
-	Readme         *string                `json:"readme"`
-	Repository     *Repository            `json:"repository"`
-	UpdatedAt      *string                `json:"updatedAt"`
-	ValuesTemplate *string                `json:"valuesTemplate"`
+	ID             *string                `json:"id,omitempty"`
+	Name           *string                `json:"name,omitempty"`
+	Readme         *string                `json:"readme,omitempty"`
+	Description    *string                `json:"description,omitempty"`
+	ValuesTemplate *string                `json:"valuesTemplate,omitempty"`
+	LatestVersion  *string                `json:"latestVersion,omitempty"`
+	Dependencies   *Dependencies          `json:"dependencies,omitempty"`
+	Package        *string                `json:"package,omitempty"`
+	Repository     *Repository            `json:"repository,omitempty"`
+	Editable       *bool                  `json:"editable,omitempty"`
+	Installation   *TerraformInstallation `json:"installation,omitempty"`
+	InsertedAt     *string                `json:"insertedAt,omitempty"`
+	UpdatedAt      *string                `json:"updatedAt,omitempty"`
 }
 
 type TerraformAttributes struct {
-	Dependencies *string `json:"dependencies,omitempty"`
-	Description  *string `json:"description,omitempty"`
 	Name         *string `json:"name,omitempty"`
+	Description  *string `json:"description,omitempty"`
 	Package      *string `json:"package,omitempty"`
+	Dependencies *string `json:"dependencies,omitempty"`
 	Version      *string `json:"version,omitempty"`
 }
 
 type TerraformConnection struct {
-	Edges    []*TerraformEdge `json:"edges"`
-	PageInfo PageInfo         `json:"pageInfo"`
+	PageInfo *PageInfo        `json:"pageInfo"`
+	Edges    []*TerraformEdge `json:"edges,omitempty"`
 }
 
 type TerraformEdge struct {
-	Cursor *string    `json:"cursor"`
-	Node   *Terraform `json:"node"`
+	Node   *Terraform `json:"node,omitempty"`
+	Cursor *string    `json:"cursor,omitempty"`
 }
 
 type TerraformInstallation struct {
-	ID           *string       `json:"id"`
-	InsertedAt   *string       `json:"insertedAt"`
-	Installation *Installation `json:"installation"`
-	Terraform    *Terraform    `json:"terraform"`
-	UpdatedAt    *string       `json:"updatedAt"`
-	Version      *Version      `json:"version"`
+	ID           *string       `json:"id,omitempty"`
+	Terraform    *Terraform    `json:"terraform,omitempty"`
+	Installation *Installation `json:"installation,omitempty"`
+	Version      *Version      `json:"version,omitempty"`
+	InsertedAt   *string       `json:"insertedAt,omitempty"`
+	UpdatedAt    *string       `json:"updatedAt,omitempty"`
 }
 
 type TerraformInstallationAttributes struct {
@@ -1901,83 +2417,91 @@ type TerraformInstallationAttributes struct {
 }
 
 type TerraformInstallationConnection struct {
-	Edges    []*TerraformInstallationEdge `json:"edges"`
-	PageInfo PageInfo                     `json:"pageInfo"`
+	PageInfo *PageInfo                    `json:"pageInfo"`
+	Edges    []*TerraformInstallationEdge `json:"edges,omitempty"`
 }
 
 type TerraformInstallationEdge struct {
-	Cursor *string                `json:"cursor"`
-	Node   *TerraformInstallation `json:"node"`
+	Node   *TerraformInstallation `json:"node,omitempty"`
+	Cursor *string                `json:"cursor,omitempty"`
 }
 
 type TerraformProvider struct {
-	Content *string   `json:"content"`
-	Name    *Provider `json:"name"`
+	Name    *Provider `json:"name,omitempty"`
+	Content *string   `json:"content,omitempty"`
 }
 
 type Test struct {
-	Creator    *User       `json:"creator"`
 	ID         string      `json:"id"`
-	InsertedAt *string     `json:"insertedAt"`
-	Name       *string     `json:"name"`
-	PromoteTag string      `json:"promoteTag"`
-	Repository *Repository `json:"repository"`
-	SourceTag  string      `json:"sourceTag"`
+	Name       *string     `json:"name,omitempty"`
 	Status     TestStatus  `json:"status"`
-	Steps      []*TestStep `json:"steps"`
-	UpdatedAt  *string     `json:"updatedAt"`
+	SourceTag  string      `json:"sourceTag"`
+	PromoteTag string      `json:"promoteTag"`
+	Tags       []string    `json:"tags,omitempty"`
+	Steps      []*TestStep `json:"steps,omitempty"`
+	Creator    *User       `json:"creator,omitempty"`
+	Repository *Repository `json:"repository,omitempty"`
+	InsertedAt *string     `json:"insertedAt,omitempty"`
+	UpdatedAt  *string     `json:"updatedAt,omitempty"`
 }
 
 type TestArgument struct {
-	Key  string `json:"key"`
 	Name string `json:"name"`
 	Repo string `json:"repo"`
+	Key  string `json:"key"`
 }
 
 type TestArgumentAttributes struct {
-	Key  string `json:"key"`
 	Name string `json:"name"`
 	Repo string `json:"repo"`
+	Key  string `json:"key"`
 }
 
 type TestAttributes struct {
 	Name       *string               `json:"name,omitempty"`
-	PromoteTag *string               `json:"promoteTag,omitempty"`
 	Status     *TestStatus           `json:"status,omitempty"`
+	PromoteTag *string               `json:"promoteTag,omitempty"`
+	Tags       []*string             `json:"tags,omitempty"`
 	Steps      []*TestStepAttributes `json:"steps,omitempty"`
 }
 
 type TestConnection struct {
-	Edges    []*TestEdge `json:"edges"`
-	PageInfo PageInfo    `json:"pageInfo"`
+	PageInfo *PageInfo   `json:"pageInfo"`
+	Edges    []*TestEdge `json:"edges,omitempty"`
 }
 
 type TestDelta struct {
-	Delta   *Delta `json:"delta"`
-	Payload *Test  `json:"payload"`
+	Delta   *Delta `json:"delta,omitempty"`
+	Payload *Test  `json:"payload,omitempty"`
 }
 
 type TestEdge struct {
-	Cursor *string `json:"cursor"`
-	Node   *Test   `json:"node"`
+	Node   *Test   `json:"node,omitempty"`
+	Cursor *string `json:"cursor,omitempty"`
 }
 
 type TestStep struct {
-	Description string     `json:"description"`
-	HasLogs     *bool      `json:"hasLogs"`
 	ID          string     `json:"id"`
-	InsertedAt  *string    `json:"insertedAt"`
-	Name        string     `json:"name"`
 	Status      TestStatus `json:"status"`
-	UpdatedAt   *string    `json:"updatedAt"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	HasLogs     *bool      `json:"hasLogs,omitempty"`
+	InsertedAt  *string    `json:"insertedAt,omitempty"`
+	UpdatedAt   *string    `json:"updatedAt,omitempty"`
 }
 
 type TestStepAttributes struct {
-	Description *string     `json:"description,omitempty"`
 	ID          *string     `json:"id,omitempty"`
-	Logs        *string     `json:"logs,omitempty"`
 	Name        *string     `json:"name,omitempty"`
+	Description *string     `json:"description,omitempty"`
 	Status      *TestStatus `json:"status,omitempty"`
+	Logs        *string     `json:"logs,omitempty"`
+}
+
+type TrustRelationshipAttributes struct {
+	Issuer string   `json:"issuer"`
+	Trust  string   `json:"trust"`
+	Scopes []string `json:"scopes,omitempty"`
 }
 
 type UpdatablePlanAttributes struct {
@@ -1986,120 +2510,178 @@ type UpdatablePlanAttributes struct {
 }
 
 type Upgrade struct {
-	ID         string       `json:"id"`
-	InsertedAt *string      `json:"insertedAt"`
-	Message    *string      `json:"message"`
-	Repository *Repository  `json:"repository"`
-	Type       *UpgradeType `json:"type"`
-	UpdatedAt  *string      `json:"updatedAt"`
+	ID         string         `json:"id"`
+	Type       *UpgradeType   `json:"type,omitempty"`
+	Message    *string        `json:"message,omitempty"`
+	Config     *UpgradeConfig `json:"config,omitempty"`
+	Repository *Repository    `json:"repository,omitempty"`
+	InsertedAt *string        `json:"insertedAt,omitempty"`
+	UpdatedAt  *string        `json:"updatedAt,omitempty"`
+}
+
+// The information for this upgrade
+type UpgradeAttributes struct {
+	// a simple message to explain this upgrade
+	Message string `json:"message"`
+	// the type of upgrade
+	Type UpgradeType `json:"type"`
+	// information for a config upgrade
+	Config *UpgradeConfigAttributes `json:"config,omitempty"`
+}
+
+type UpgradeConfig struct {
+	Paths []*UpgradePath `json:"paths,omitempty"`
+}
+
+// the attributes of the config upgrade
+type UpgradeConfigAttributes struct {
+	// paths for a configuration change
+	Paths []*UpgradePathAttributes `json:"paths,omitempty"`
 }
 
 type UpgradeConnection struct {
-	Edges    []*UpgradeEdge `json:"edges"`
-	PageInfo PageInfo       `json:"pageInfo"`
+	PageInfo *PageInfo      `json:"pageInfo"`
+	Edges    []*UpgradeEdge `json:"edges,omitempty"`
 }
 
 type UpgradeEdge struct {
-	Cursor *string  `json:"cursor"`
-	Node   *Upgrade `json:"node"`
+	Node   *Upgrade `json:"node,omitempty"`
+	Cursor *string  `json:"cursor,omitempty"`
+}
+
+// The pending upgrades for a repository
+type UpgradeInfo struct {
+	Installation *Installation `json:"installation,omitempty"`
+	Count        *int64        `json:"count,omitempty"`
+}
+
+type UpgradePath struct {
+	Path  string    `json:"path"`
+	Value string    `json:"value"`
+	Type  ValueType `json:"type"`
+}
+
+// attributes of a path update
+type UpgradePathAttributes struct {
+	// path the upgrade will occur on, formatted like .some.key[0].here
+	Path string `json:"path"`
+	// the stringified value that will be applied on this path
+	Value string `json:"value"`
+	// the ultimate type of the value
+	Type ValueType `json:"type"`
 }
 
 type UpgradeQueue struct {
-	Acked      *string            `json:"acked"`
-	Domain     *string            `json:"domain"`
-	Git        *string            `json:"git"`
 	ID         string             `json:"id"`
-	InsertedAt *string            `json:"insertedAt"`
-	Name       *string            `json:"name"`
-	PingedAt   *string            `json:"pingedAt"`
-	Provider   *Provider          `json:"provider"`
-	UpdatedAt  *string            `json:"updatedAt"`
-	Upgrades   *UpgradeConnection `json:"upgrades"`
-	User       User               `json:"user"`
+	Acked      *string            `json:"acked,omitempty"`
+	Name       *string            `json:"name,omitempty"`
+	Domain     *string            `json:"domain,omitempty"`
+	Git        *string            `json:"git,omitempty"`
+	Provider   *Provider          `json:"provider,omitempty"`
+	PingedAt   *string            `json:"pingedAt,omitempty"`
+	User       *User              `json:"user"`
+	Upgrades   *UpgradeConnection `json:"upgrades,omitempty"`
+	InsertedAt *string            `json:"insertedAt,omitempty"`
+	UpdatedAt  *string            `json:"updatedAt,omitempty"`
 }
 
 type UpgradeQueueAttributes struct {
+	Name     string    `json:"name"`
 	Domain   *string   `json:"domain,omitempty"`
 	Git      *string   `json:"git,omitempty"`
-	Name     string    `json:"name"`
 	Provider *Provider `json:"provider,omitempty"`
 }
 
 type UpgradeQueueDelta struct {
-	Delta   *Delta        `json:"delta"`
-	Payload *UpgradeQueue `json:"payload"`
+	Delta   *Delta        `json:"delta,omitempty"`
+	Payload *UpgradeQueue `json:"payload,omitempty"`
 }
 
 type User struct {
-	Account             *Account             `json:"account"`
-	Address             *Address             `json:"address"`
-	Avatar              *string              `json:"avatar"`
-	BackgroundColor     *string              `json:"backgroundColor"`
-	BoundRoles          []*Role              `json:"boundRoles"`
-	Cards               *CardConnection      `json:"cards"`
-	DefaultQueueID      *string              `json:"defaultQueueId"`
-	Email               string               `json:"email"`
-	EmailConfirmBy      *string              `json:"emailConfirmBy"`
-	EmailConfirmed      *bool                `json:"emailConfirmed"`
-	HasInstallations    *bool                `json:"hasInstallations"`
 	ID                  string               `json:"id"`
-	ImpersonationPolicy *ImpersonationPolicy `json:"impersonationPolicy"`
-	InsertedAt          *string              `json:"insertedAt"`
-	Jwt                 *string              `json:"jwt"`
-	LoginMethod         *LoginMethod         `json:"loginMethod"`
 	Name                string               `json:"name"`
-	Onboarding          *OnboardingState     `json:"onboarding"`
-	Phone               *string              `json:"phone"`
-	Provider            *Provider            `json:"provider"`
-	Publisher           *Publisher           `json:"publisher"`
-	Roles               *Roles               `json:"roles"`
-	ServiceAccount      *bool                `json:"serviceAccount"`
-	UpdatedAt           *string              `json:"updatedAt"`
+	Email               string               `json:"email"`
+	Phone               *string              `json:"phone,omitempty"`
+	Address             *Address             `json:"address,omitempty"`
+	LoginMethod         *LoginMethod         `json:"loginMethod,omitempty"`
+	Onboarding          *OnboardingState     `json:"onboarding,omitempty"`
+	OnboardingChecklist *OnboardingChecklist `json:"onboardingChecklist,omitempty"`
+	DefaultQueueID      *string              `json:"defaultQueueId,omitempty"`
+	ServiceAccount      *bool                `json:"serviceAccount,omitempty"`
+	EmailConfirmed      *bool                `json:"emailConfirmed,omitempty"`
+	EmailConfirmBy      *string              `json:"emailConfirmBy,omitempty"`
+	Provider            *Provider            `json:"provider,omitempty"`
+	Roles               *Roles               `json:"roles,omitempty"`
+	// the groups attached to this user, only fetch this when querying an individual user
+	Groups []*Group `json:"groups,omitempty"`
+	// the roles attached to this user, only fetch this when querying an individual user
+	BoundRoles          []*Role                  `json:"boundRoles,omitempty"`
+	Publisher           *Publisher               `json:"publisher,omitempty"`
+	Account             *Account                 `json:"account"`
+	ImpersonationPolicy *ImpersonationPolicy     `json:"impersonationPolicy,omitempty"`
+	TrustRelationships  []*OidcTrustRelationship `json:"trustRelationships,omitempty"`
+	Invites             []*Invite                `json:"invites,omitempty"`
+	Jwt                 *string                  `json:"jwt,omitempty"`
+	HasInstallations    *bool                    `json:"hasInstallations,omitempty"`
+	Demoing             *bool                    `json:"demoing,omitempty"`
+	HasShell            *bool                    `json:"hasShell,omitempty"`
+	Avatar              *string                  `json:"avatar,omitempty"`
+	BackgroundColor     *string                  `json:"backgroundColor,omitempty"`
+	// If a user has reached the demo project usage limit.
+	Demoed     *bool           `json:"demoed,omitempty"`
+	Cards      *CardConnection `json:"cards,omitempty"`
+	InsertedAt *string         `json:"insertedAt,omitempty"`
+	UpdatedAt  *string         `json:"updatedAt,omitempty"`
 }
 
 type UserAttributes struct {
-	Avatar      *string          `json:"avatar,omitempty"`
-	Confirm     *string          `json:"confirm,omitempty"`
-	Email       *string          `json:"email,omitempty"`
-	LoginMethod *LoginMethod     `json:"loginMethod,omitempty"`
-	Name        *string          `json:"name,omitempty"`
-	Onboarding  *OnboardingState `json:"onboarding,omitempty"`
-	Password    *string          `json:"password,omitempty"`
-	Roles       *RolesAttributes `json:"roles,omitempty"`
+	Name                *string                        `json:"name,omitempty"`
+	Email               *string                        `json:"email,omitempty"`
+	Password            *string                        `json:"password,omitempty"`
+	Avatar              *string                        `json:"avatar,omitempty"`
+	Onboarding          *OnboardingState               `json:"onboarding,omitempty"`
+	OnboardingChecklist *OnboardingChecklistAttributes `json:"onboardingChecklist,omitempty"`
+	LoginMethod         *LoginMethod                   `json:"loginMethod,omitempty"`
+	Roles               *RolesAttributes               `json:"roles,omitempty"`
+	Confirm             *string                        `json:"confirm,omitempty"`
+	GroupIds            []string                       `json:"groupIds,omitempty"`
 }
 
 type UserConnection struct {
-	Edges    []*UserEdge `json:"edges"`
-	PageInfo PageInfo    `json:"pageInfo"`
+	PageInfo *PageInfo   `json:"pageInfo"`
+	Edges    []*UserEdge `json:"edges,omitempty"`
 }
 
 type UserEdge struct {
-	Cursor *string `json:"cursor"`
-	Node   *User   `json:"node"`
+	Node   *User   `json:"node,omitempty"`
+	Cursor *string `json:"cursor,omitempty"`
 }
 
 type UserEventAttributes struct {
-	Data   *string          `json:"data,omitempty"`
 	Event  string           `json:"event"`
+	Data   *string          `json:"data,omitempty"`
 	Status *UserEventStatus `json:"status,omitempty"`
 }
 
+// The version of a package.
 type Version struct {
-	Chart             *Chart                 `json:"chart"`
-	Crds              []*Crd                 `json:"crds"`
-	Dependencies      *Dependencies          `json:"dependencies"`
-	Helm              map[string]interface{} `json:"helm"`
-	ID                string                 `json:"id"`
-	ImageDependencies []*ImageDependency     `json:"imageDependencies"`
-	InsertedAt        *string                `json:"insertedAt"`
-	Package           *string                `json:"package"`
-	Readme            *string                `json:"readme"`
-	Scan              *PackageScan           `json:"scan"`
-	Tags              []*VersionTag          `json:"tags"`
-	Terraform         *Terraform             `json:"terraform"`
-	UpdatedAt         *string                `json:"updatedAt"`
-	ValuesTemplate    *string                `json:"valuesTemplate"`
-	Version           string                 `json:"version"`
+	ID             string  `json:"id"`
+	Version        string  `json:"version"`
+	Readme         *string `json:"readme,omitempty"`
+	ValuesTemplate *string `json:"valuesTemplate,omitempty"`
+	// The template engine used to render the valuesTemplate.
+	TemplateType      *TemplateType          `json:"templateType,omitempty"`
+	Helm              map[string]interface{} `json:"helm,omitempty"`
+	Tags              []*VersionTag          `json:"tags,omitempty"`
+	Dependencies      *Dependencies          `json:"dependencies,omitempty"`
+	Package           *string                `json:"package,omitempty"`
+	Chart             *Chart                 `json:"chart,omitempty"`
+	Terraform         *Terraform             `json:"terraform,omitempty"`
+	Crds              []*Crd                 `json:"crds,omitempty"`
+	Scan              *PackageScan           `json:"scan,omitempty"`
+	ImageDependencies []*ImageDependency     `json:"imageDependencies,omitempty"`
+	InsertedAt        *string                `json:"insertedAt,omitempty"`
+	UpdatedAt         *string                `json:"updatedAt,omitempty"`
 }
 
 type VersionAttributes struct {
@@ -2107,61 +2689,61 @@ type VersionAttributes struct {
 }
 
 type VersionConnection struct {
-	Edges    []*VersionEdge `json:"edges"`
-	PageInfo PageInfo       `json:"pageInfo"`
+	PageInfo *PageInfo      `json:"pageInfo"`
+	Edges    []*VersionEdge `json:"edges,omitempty"`
 }
 
 type VersionEdge struct {
-	Cursor *string  `json:"cursor"`
-	Node   *Version `json:"node"`
+	Node   *Version `json:"node,omitempty"`
+	Cursor *string  `json:"cursor,omitempty"`
 }
 
 type VersionSpec struct {
-	Chart      *string `json:"chart,omitempty"`
 	Repository *string `json:"repository,omitempty"`
+	Chart      *string `json:"chart,omitempty"`
 	Terraform  *string `json:"terraform,omitempty"`
 	Version    *string `json:"version,omitempty"`
 }
 
 type VersionTag struct {
-	Chart      *Chart   `json:"chart"`
 	ID         string   `json:"id"`
-	InsertedAt *string  `json:"insertedAt"`
 	Tag        string   `json:"tag"`
-	UpdatedAt  *string  `json:"updatedAt"`
-	Version    *Version `json:"version"`
+	Version    *Version `json:"version,omitempty"`
+	Chart      *Chart   `json:"chart,omitempty"`
+	InsertedAt *string  `json:"insertedAt,omitempty"`
+	UpdatedAt  *string  `json:"updatedAt,omitempty"`
 }
 
 type VersionTagAttributes struct {
-	Tag       string  `json:"tag"`
 	VersionID *string `json:"versionId,omitempty"`
+	Tag       string  `json:"tag"`
 }
 
 type Vulnerability struct {
-	Cvss             *Cvss       `json:"cvss"`
-	Description      *string     `json:"description"`
-	FixedVersion     *string     `json:"fixedVersion"`
 	ID               string      `json:"id"`
-	InsertedAt       *string     `json:"insertedAt"`
-	InstalledVersion *string     `json:"installedVersion"`
-	Layer            *ImageLayer `json:"layer"`
-	Package          *string     `json:"package"`
-	Score            *float64    `json:"score"`
-	Severity         *VulnGrade  `json:"severity"`
-	Source           *string     `json:"source"`
-	Title            *string     `json:"title"`
-	UpdatedAt        *string     `json:"updatedAt"`
-	URL              *string     `json:"url"`
-	VulnerabilityID  *string     `json:"vulnerabilityId"`
+	Title            *string     `json:"title,omitempty"`
+	Description      *string     `json:"description,omitempty"`
+	VulnerabilityID  *string     `json:"vulnerabilityId,omitempty"`
+	Package          *string     `json:"package,omitempty"`
+	InstalledVersion *string     `json:"installedVersion,omitempty"`
+	FixedVersion     *string     `json:"fixedVersion,omitempty"`
+	Source           *string     `json:"source,omitempty"`
+	URL              *string     `json:"url,omitempty"`
+	Severity         *VulnGrade  `json:"severity,omitempty"`
+	Score            *float64    `json:"score,omitempty"`
+	Cvss             *Cvss       `json:"cvss,omitempty"`
+	Layer            *ImageLayer `json:"layer,omitempty"`
+	InsertedAt       *string     `json:"insertedAt,omitempty"`
+	UpdatedAt        *string     `json:"updatedAt,omitempty"`
 }
 
 type Webhook struct {
-	ID         *string `json:"id"`
-	InsertedAt *string `json:"insertedAt"`
-	Secret     *string `json:"secret"`
-	UpdatedAt  *string `json:"updatedAt"`
-	URL        *string `json:"url"`
-	User       *User   `json:"user"`
+	ID         *string `json:"id,omitempty"`
+	URL        *string `json:"url,omitempty"`
+	Secret     *string `json:"secret,omitempty"`
+	User       *User   `json:"user,omitempty"`
+	InsertedAt *string `json:"insertedAt,omitempty"`
+	UpdatedAt  *string `json:"updatedAt,omitempty"`
 }
 
 type WebhookAttributes struct {
@@ -2169,77 +2751,77 @@ type WebhookAttributes struct {
 }
 
 type WebhookConnection struct {
-	Edges    []*WebhookEdge `json:"edges"`
-	PageInfo PageInfo       `json:"pageInfo"`
+	PageInfo *PageInfo      `json:"pageInfo"`
+	Edges    []*WebhookEdge `json:"edges,omitempty"`
 }
 
 type WebhookEdge struct {
-	Cursor *string  `json:"cursor"`
-	Node   *Webhook `json:"node"`
+	Node   *Webhook `json:"node,omitempty"`
+	Cursor *string  `json:"cursor,omitempty"`
 }
 
 type WebhookLog struct {
 	ID         string                 `json:"id"`
-	InsertedAt *string                `json:"insertedAt"`
-	Payload    map[string]interface{} `json:"payload"`
-	Response   *string                `json:"response"`
 	State      WebhookLogState        `json:"state"`
-	Status     *int64                 `json:"status"`
-	UpdatedAt  *string                `json:"updatedAt"`
-	Webhook    *IntegrationWebhook    `json:"webhook"`
+	Status     *int64                 `json:"status,omitempty"`
+	Response   *string                `json:"response,omitempty"`
+	Payload    map[string]interface{} `json:"payload,omitempty"`
+	Webhook    *IntegrationWebhook    `json:"webhook,omitempty"`
+	InsertedAt *string                `json:"insertedAt,omitempty"`
+	UpdatedAt  *string                `json:"updatedAt,omitempty"`
 }
 
 type WebhookLogConnection struct {
-	Edges    []*WebhookLogEdge `json:"edges"`
-	PageInfo PageInfo          `json:"pageInfo"`
+	PageInfo *PageInfo         `json:"pageInfo"`
+	Edges    []*WebhookLogEdge `json:"edges,omitempty"`
 }
 
 type WebhookLogEdge struct {
-	Cursor *string     `json:"cursor"`
-	Node   *WebhookLog `json:"node"`
+	Node   *WebhookLog `json:"node,omitempty"`
+	Cursor *string     `json:"cursor,omitempty"`
 }
 
 type WebhookResponse struct {
-	Body       *string                `json:"body"`
-	Headers    map[string]interface{} `json:"headers"`
 	StatusCode int64                  `json:"statusCode"`
+	Body       *string                `json:"body,omitempty"`
+	Headers    map[string]interface{} `json:"headers,omitempty"`
 }
 
 type Wirings struct {
-	Helm      map[string]interface{} `json:"helm"`
-	Terraform map[string]interface{} `json:"terraform"`
+	Terraform map[string]interface{} `json:"terraform,omitempty"`
+	Helm      map[string]interface{} `json:"helm,omitempty"`
 }
 
 type WorkspaceAttributes struct {
-	BucketPrefix string  `json:"bucketPrefix"`
 	Cluster      string  `json:"cluster"`
-	Project      *string `json:"project,omitempty"`
+	BucketPrefix string  `json:"bucketPrefix"`
 	Region       string  `json:"region"`
+	Project      *string `json:"project,omitempty"`
 	Subdomain    string  `json:"subdomain"`
 }
 
 type ZoomMeeting struct {
 	JoinURL  string  `json:"joinUrl"`
-	Password *string `json:"password"`
+	Password *string `json:"password,omitempty"`
 }
 
 type ActionItemType string
 
 const (
-	ActionItemTypeBlog  ActionItemType = "BLOG"
-	ActionItemTypeIssue ActionItemType = "ISSUE"
 	ActionItemTypePull  ActionItemType = "PULL"
+	ActionItemTypeIssue ActionItemType = "ISSUE"
+	ActionItemTypeBlog  ActionItemType = "BLOG"
 )
 
 var AllActionItemType = []ActionItemType{
-	ActionItemTypeBlog,
-	ActionItemTypeIssue,
 	ActionItemTypePull,
+	ActionItemTypeIssue,
+	ActionItemTypeBlog,
 }
 
 func (e ActionItemType) IsValid() bool {
 	switch e {
-	case ActionItemTypeBlog, ActionItemTypeIssue, ActionItemTypePull:
+	case ActionItemTypePull, ActionItemTypeIssue, ActionItemTypeBlog:
 		return true
 	}
 	return false
@@ -2269,28 +2851,28 @@ func (e ActionItemType) MarshalGQL(w io.Writer) {
 type ArtifactPlatform string
 
 const (
+	ArtifactPlatformMac     ArtifactPlatform = "MAC"
+	ArtifactPlatformWindows ArtifactPlatform = "WINDOWS"
+	ArtifactPlatformLinux   ArtifactPlatform = "LINUX"
 	ArtifactPlatformAndroid ArtifactPlatform = "ANDROID"
 	ArtifactPlatformFreebsd ArtifactPlatform = "FREEBSD"
-	ArtifactPlatformLinux   ArtifactPlatform = "LINUX"
-	ArtifactPlatformMac     ArtifactPlatform = "MAC"
 	ArtifactPlatformOpenbsd ArtifactPlatform = "OPENBSD"
 	ArtifactPlatformSolaris ArtifactPlatform = "SOLARIS"
-	ArtifactPlatformWindows ArtifactPlatform = "WINDOWS"
 )
 
 var AllArtifactPlatform = []ArtifactPlatform{
+	ArtifactPlatformMac,
+	ArtifactPlatformWindows,
+	ArtifactPlatformLinux,
 	ArtifactPlatformAndroid,
 	ArtifactPlatformFreebsd,
-	ArtifactPlatformLinux,
-	ArtifactPlatformMac,
 	ArtifactPlatformOpenbsd,
 	ArtifactPlatformSolaris,
-	ArtifactPlatformWindows,
 }
 
 func (e ArtifactPlatform) IsValid() bool {
 	switch e {
-	case ArtifactPlatformAndroid, ArtifactPlatformFreebsd, ArtifactPlatformLinux, ArtifactPlatformMac, ArtifactPlatformOpenbsd, ArtifactPlatformSolaris, ArtifactPlatformWindows:
+	case ArtifactPlatformMac, ArtifactPlatformWindows, ArtifactPlatformLinux, ArtifactPlatformAndroid, ArtifactPlatformFreebsd, ArtifactPlatformOpenbsd, ArtifactPlatformSolaris:
 		return true
 	}
 	return false
@@ -2321,19 +2903,19 @@ type ArtifactType string
 
 const (
 	ArtifactTypeCli     ArtifactType = "CLI"
-	ArtifactTypeDesktop ArtifactType = "DESKTOP"
 	ArtifactTypeMobile  ArtifactType = "MOBILE"
+	ArtifactTypeDesktop ArtifactType = "DESKTOP"
 )
 
 var AllArtifactType = []ArtifactType{
 	ArtifactTypeCli,
-	ArtifactTypeDesktop,
 	ArtifactTypeMobile,
+	ArtifactTypeDesktop,
 }
 
 func (e ArtifactType) IsValid() bool {
 	switch e {
-	case ArtifactTypeCli, ArtifactTypeDesktop, ArtifactTypeMobile:
+	case ArtifactTypeCli, ArtifactTypeMobile, ArtifactTypeDesktop:
 		return true
 	}
 	return false
@@ -2360,33 +2942,34 @@ func (e ArtifactType) MarshalGQL(w io.Writer) {
 	fmt.Fprint(w, strconv.Quote(e.String()))
 }
 
+// Application categories.
 type Category string
 
 const (
-	CategoryData         Category = "DATA"
-	CategoryDatabase     Category = "DATABASE"
 	CategoryDevops       Category = "DEVOPS"
+	CategoryDatabase     Category = "DATABASE"
 	CategoryMessaging    Category = "MESSAGING"
-	CategoryNetwork      Category = "NETWORK"
-	CategoryProductivity Category = "PRODUCTIVITY"
 	CategorySecurity     Category = "SECURITY"
+	CategoryData         Category = "DATA"
+	CategoryProductivity Category = "PRODUCTIVITY"
+	CategoryNetwork      Category = "NETWORK"
 	CategoryStorage      Category = "STORAGE"
 )
 
 var AllCategory = []Category{
-	CategoryData,
-	CategoryDatabase,
 	CategoryDevops,
+	CategoryDatabase,
 	CategoryMessaging,
-	CategoryNetwork,
-	CategoryProductivity,
 	CategorySecurity,
+	CategoryData,
+	CategoryProductivity,
+	CategoryNetwork,
 	CategoryStorage,
 }
 
 func (e Category) IsValid() bool {
 	switch e {
-	case CategoryData, CategoryDatabase, CategoryDevops, CategoryMessaging, CategoryNetwork, CategoryProductivity, CategorySecurity, CategoryStorage:
+	case CategoryDevops, CategoryDatabase, CategoryMessaging, CategorySecurity, CategoryData, CategoryProductivity, CategoryNetwork, CategoryStorage:
 		return true
 	}
 	return false
@@ -2413,33 +2996,164 @@ func (e Category) MarshalGQL(w io.Writer) {
 	fmt.Fprint(w, strconv.Quote(e.String()))
 }
 
+type CloudProvider string
+
+const (
+	CloudProviderAws CloudProvider = "AWS"
+)
+
+var AllCloudProvider = []CloudProvider{
+	CloudProviderAws,
+}
+
+func (e CloudProvider) IsValid() bool {
+	switch e {
+	case CloudProviderAws:
+		return true
+	}
+	return false
+}
+
+func (e CloudProvider) String() string {
+	return string(e)
+}
+
+func (e *CloudProvider) UnmarshalGQL(v interface{}) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = CloudProvider(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid CloudProvider", str)
+	}
+	return nil
+}
+
+func (e CloudProvider) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+type ConsoleInstanceStatus string
+
+const (
+	ConsoleInstanceStatusPending           ConsoleInstanceStatus = "PENDING"
+	ConsoleInstanceStatusDatabaseCreated   ConsoleInstanceStatus = "DATABASE_CREATED"
+	ConsoleInstanceStatusDeploymentCreated ConsoleInstanceStatus = "DEPLOYMENT_CREATED"
+	ConsoleInstanceStatusProvisioned       ConsoleInstanceStatus = "PROVISIONED"
+	ConsoleInstanceStatusDeploymentDeleted ConsoleInstanceStatus = "DEPLOYMENT_DELETED"
+	ConsoleInstanceStatusDatabaseDeleted   ConsoleInstanceStatus = "DATABASE_DELETED"
+)
+
+var AllConsoleInstanceStatus = []ConsoleInstanceStatus{
+	ConsoleInstanceStatusPending,
+	ConsoleInstanceStatusDatabaseCreated,
+	ConsoleInstanceStatusDeploymentCreated,
+	ConsoleInstanceStatusProvisioned,
+	ConsoleInstanceStatusDeploymentDeleted,
+	ConsoleInstanceStatusDatabaseDeleted,
+}
+
+func (e ConsoleInstanceStatus) IsValid() bool {
+	switch e {
+	case ConsoleInstanceStatusPending, ConsoleInstanceStatusDatabaseCreated, ConsoleInstanceStatusDeploymentCreated, ConsoleInstanceStatusProvisioned, ConsoleInstanceStatusDeploymentDeleted, ConsoleInstanceStatusDatabaseDeleted:
+		return true
+	}
+	return false
+}
+
+func (e ConsoleInstanceStatus) String() string {
+	return string(e)
+}
+
+func (e *ConsoleInstanceStatus) UnmarshalGQL(v interface{}) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = ConsoleInstanceStatus(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid ConsoleInstanceStatus", str)
+	}
+	return nil
+}
+
+func (e ConsoleInstanceStatus) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+type ConsoleSize string
+
+const (
+	ConsoleSizeSmall  ConsoleSize = "SMALL"
+	ConsoleSizeMedium ConsoleSize = "MEDIUM"
+	ConsoleSizeLarge  ConsoleSize = "LARGE"
+)
+
+var AllConsoleSize = []ConsoleSize{
+	ConsoleSizeSmall,
+	ConsoleSizeMedium,
+	ConsoleSizeLarge,
+}
+
+func (e ConsoleSize) IsValid() bool {
+	switch e {
+	case ConsoleSizeSmall, ConsoleSizeMedium, ConsoleSizeLarge:
+		return true
+	}
+	return false
+}
+
+func (e ConsoleSize) String() string {
+	return string(e)
+}
+
+func (e *ConsoleSize) UnmarshalGQL(v interface{}) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = ConsoleSize(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid ConsoleSize", str)
+	}
+	return nil
+}
+
+func (e ConsoleSize) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
 type Datatype string
 
 const (
+	DatatypeString   Datatype = "STRING"
+	DatatypeInt      Datatype = "INT"
 	DatatypeBool     Datatype = "BOOL"
-	DatatypeBucket   Datatype = "BUCKET"
 	DatatypeDomain   Datatype = "DOMAIN"
+	DatatypeBucket   Datatype = "BUCKET"
 	DatatypeFile     Datatype = "FILE"
 	DatatypeFunction Datatype = "FUNCTION"
-	DatatypeInt      Datatype = "INT"
 	DatatypePassword Datatype = "PASSWORD"
-	DatatypeString   Datatype = "STRING"
 )
 
 var AllDatatype = []Datatype{
+	DatatypeString,
+	DatatypeInt,
 	DatatypeBool,
-	DatatypeBucket,
 	DatatypeDomain,
+	DatatypeBucket,
 	DatatypeFile,
 	DatatypeFunction,
-	DatatypeInt,
 	DatatypePassword,
-	DatatypeString,
 }
 
 func (e Datatype) IsValid() bool {
 	switch e {
-	case DatatypeBool, DatatypeBucket, DatatypeDomain, DatatypeFile, DatatypeFunction, DatatypeInt, DatatypePassword, DatatypeString:
+	case DatatypeString, DatatypeInt, DatatypeBool, DatatypeDomain, DatatypeBucket, DatatypeFile, DatatypeFunction, DatatypePassword:
 		return true
 	}
 	return false
@@ -2470,19 +3184,19 @@ type Delta string
 
 const (
 	DeltaCreate Delta = "CREATE"
-	DeltaDelete Delta = "DELETE"
 	DeltaUpdate Delta = "UPDATE"
+	DeltaDelete Delta = "DELETE"
 )
 
 var AllDelta = []Delta{
 	DeltaCreate,
-	DeltaDelete,
 	DeltaUpdate,
+	DeltaDelete,
 }
 
 func (e Delta) IsValid() bool {
 	switch e {
-	case DeltaCreate, DeltaDelete, DeltaUpdate:
+	case DeltaCreate, DeltaUpdate, DeltaDelete:
 		return true
 	}
 	return false
@@ -2513,19 +3227,19 @@ type DemoProjectState string
 
 const (
 	DemoProjectStateCreated DemoProjectState = "CREATED"
-	DemoProjectStateEnabled DemoProjectState = "ENABLED"
 	DemoProjectStateReady   DemoProjectState = "READY"
+	DemoProjectStateEnabled DemoProjectState = "ENABLED"
 )
 
 var AllDemoProjectState = []DemoProjectState{
 	DemoProjectStateCreated,
-	DemoProjectStateEnabled,
 	DemoProjectStateReady,
+	DemoProjectStateEnabled,
 }
 
 func (e DemoProjectState) IsValid() bool {
 	switch e {
-	case DemoProjectStateCreated, DemoProjectStateEnabled, DemoProjectStateReady:
+	case DemoProjectStateCreated, DemoProjectStateReady, DemoProjectStateEnabled:
 		return true
 	}
 	return false
@@ -2555,18 +3269,18 @@ func (e DemoProjectState) MarshalGQL(w io.Writer) {
 type DependencyType string
 
 const (
-	DependencyTypeHelm      DependencyType = "HELM"
 	DependencyTypeTerraform DependencyType = "TERRAFORM"
+	DependencyTypeHelm      DependencyType = "HELM"
 )
 
 var AllDependencyType = []DependencyType{
-	DependencyTypeHelm,
 	DependencyTypeTerraform,
+	DependencyTypeHelm,
 }
 
 func (e DependencyType) IsValid() bool {
 	switch e {
-	case DependencyTypeHelm, DependencyTypeTerraform:
+	case DependencyTypeTerraform, DependencyTypeHelm:
 		return true
 	}
 	return false
@@ -2598,20 +3312,20 @@ type DNSRecordType string
 const (
 	DNSRecordTypeA     DNSRecordType = "A"
 	DNSRecordTypeAaaa  DNSRecordType = "AAAA"
-	DNSRecordTypeCname DNSRecordType = "CNAME"
 	DNSRecordTypeTxt   DNSRecordType = "TXT"
+	DNSRecordTypeCname DNSRecordType = "CNAME"
 )
 
 var AllDNSRecordType = []DNSRecordType{
 	DNSRecordTypeA,
 	DNSRecordTypeAaaa,
-	DNSRecordTypeCname,
 	DNSRecordTypeTxt,
+	DNSRecordTypeCname,
 }
 
 func (e DNSRecordType) IsValid() bool {
 	switch e {
-	case DNSRecordTypeA, DNSRecordTypeAaaa, DNSRecordTypeCname, DNSRecordTypeTxt:
+	case DNSRecordTypeA, DNSRecordTypeAaaa, DNSRecordTypeTxt, DNSRecordTypeCname:
 		return true
 	}
 	return false
@@ -2635,6 +3349,45 @@ func (e *DNSRecordType) UnmarshalGQL(v interface{}) error {
 }
 
 func (e DNSRecordType) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+type ExternalOidcProvider string
+
+const (
+	ExternalOidcProviderGithubActions ExternalOidcProvider = "GITHUB_ACTIONS"
+)
+
+var AllExternalOidcProvider = []ExternalOidcProvider{
+	ExternalOidcProviderGithubActions,
+}
+
+func (e ExternalOidcProvider) IsValid() bool {
+	switch e {
+	case ExternalOidcProviderGithubActions:
+		return true
+	}
+	return false
+}
+
+func (e ExternalOidcProvider) String() string {
+	return string(e)
+}
+
+func (e *ExternalOidcProvider) UnmarshalGQL(v interface{}) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = ExternalOidcProvider(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid ExternalOidcProvider", str)
+	}
+	return nil
+}
+
+func (e ExternalOidcProvider) MarshalGQL(w io.Writer) {
 	fmt.Fprint(w, strconv.Quote(e.String()))
 }
 
@@ -2688,26 +3441,26 @@ func (e ImageGrade) MarshalGQL(w io.Writer) {
 type IncidentAction string
 
 const (
+	IncidentActionEdit     IncidentAction = "EDIT"
+	IncidentActionCreate   IncidentAction = "CREATE"
+	IncidentActionStatus   IncidentAction = "STATUS"
+	IncidentActionSeverity IncidentAction = "SEVERITY"
 	IncidentActionAccept   IncidentAction = "ACCEPT"
 	IncidentActionComplete IncidentAction = "COMPLETE"
-	IncidentActionCreate   IncidentAction = "CREATE"
-	IncidentActionEdit     IncidentAction = "EDIT"
-	IncidentActionSeverity IncidentAction = "SEVERITY"
-	IncidentActionStatus   IncidentAction = "STATUS"
 )
 
 var AllIncidentAction = []IncidentAction{
+	IncidentActionEdit,
+	IncidentActionCreate,
+	IncidentActionStatus,
+	IncidentActionSeverity,
 	IncidentActionAccept,
 	IncidentActionComplete,
-	IncidentActionCreate,
-	IncidentActionEdit,
-	IncidentActionSeverity,
-	IncidentActionStatus,
 }
 
 func (e IncidentAction) IsValid() bool {
 	switch e {
-	case IncidentActionAccept, IncidentActionComplete, IncidentActionCreate, IncidentActionEdit, IncidentActionSeverity, IncidentActionStatus:
+	case IncidentActionEdit, IncidentActionCreate, IncidentActionStatus, IncidentActionSeverity, IncidentActionAccept, IncidentActionComplete:
 		return true
 	}
 	return false
@@ -2737,22 +3490,22 @@ func (e IncidentAction) MarshalGQL(w io.Writer) {
 type IncidentFilterType string
 
 const (
-	IncidentFilterTypeFollowing     IncidentFilterType = "FOLLOWING"
 	IncidentFilterTypeNotifications IncidentFilterType = "NOTIFICATIONS"
-	IncidentFilterTypeStatus        IncidentFilterType = "STATUS"
+	IncidentFilterTypeFollowing     IncidentFilterType = "FOLLOWING"
 	IncidentFilterTypeTag           IncidentFilterType = "TAG"
+	IncidentFilterTypeStatus        IncidentFilterType = "STATUS"
 )
 
 var AllIncidentFilterType = []IncidentFilterType{
-	IncidentFilterTypeFollowing,
 	IncidentFilterTypeNotifications,
-	IncidentFilterTypeStatus,
+	IncidentFilterTypeFollowing,
 	IncidentFilterTypeTag,
+	IncidentFilterTypeStatus,
 }
 
 func (e IncidentFilterType) IsValid() bool {
 	switch e {
-	case IncidentFilterTypeFollowing, IncidentFilterTypeNotifications, IncidentFilterTypeStatus, IncidentFilterTypeTag:
+	case IncidentFilterTypeNotifications, IncidentFilterTypeFollowing, IncidentFilterTypeTag, IncidentFilterTypeStatus:
 		return true
 	}
 	return false
@@ -2783,21 +3536,21 @@ type IncidentSort string
 
 const (
 	IncidentSortInsertedAt IncidentSort = "INSERTED_AT"
-	IncidentSortSeverity   IncidentSort = "SEVERITY"
-	IncidentSortStatus     IncidentSort = "STATUS"
 	IncidentSortTitle      IncidentSort = "TITLE"
+	IncidentSortStatus     IncidentSort = "STATUS"
+	IncidentSortSeverity   IncidentSort = "SEVERITY"
 )
 
 var AllIncidentSort = []IncidentSort{
 	IncidentSortInsertedAt,
-	IncidentSortSeverity,
-	IncidentSortStatus,
 	IncidentSortTitle,
+	IncidentSortStatus,
+	IncidentSortSeverity,
 }
 
 func (e IncidentSort) IsValid() bool {
 	switch e {
-	case IncidentSortInsertedAt, IncidentSortSeverity, IncidentSortStatus, IncidentSortTitle:
+	case IncidentSortInsertedAt, IncidentSortTitle, IncidentSortStatus, IncidentSortSeverity:
 		return true
 	}
 	return false
@@ -2827,22 +3580,22 @@ func (e IncidentSort) MarshalGQL(w io.Writer) {
 type IncidentStatus string
 
 const (
-	IncidentStatusComplete   IncidentStatus = "COMPLETE"
-	IncidentStatusInProgress IncidentStatus = "IN_PROGRESS"
 	IncidentStatusOpen       IncidentStatus = "OPEN"
+	IncidentStatusInProgress IncidentStatus = "IN_PROGRESS"
 	IncidentStatusResolved   IncidentStatus = "RESOLVED"
+	IncidentStatusComplete   IncidentStatus = "COMPLETE"
 )
 
 var AllIncidentStatus = []IncidentStatus{
-	IncidentStatusComplete,
-	IncidentStatusInProgress,
 	IncidentStatusOpen,
+	IncidentStatusInProgress,
 	IncidentStatusResolved,
+	IncidentStatusComplete,
 }
 
 func (e IncidentStatus) IsValid() bool {
 	switch e {
-	case IncidentStatusComplete, IncidentStatusInProgress, IncidentStatusOpen, IncidentStatusResolved:
+	case IncidentStatusOpen, IncidentStatusInProgress, IncidentStatusResolved, IncidentStatusComplete:
 		return true
 	}
 	return false
@@ -2869,27 +3622,68 @@ func (e IncidentStatus) MarshalGQL(w io.Writer) {
 	fmt.Fprint(w, strconv.Quote(e.String()))
 }
 
+type LineItemDimension string
+
+const (
+	LineItemDimensionUser    LineItemDimension = "USER"
+	LineItemDimensionCluster LineItemDimension = "CLUSTER"
+)
+
+var AllLineItemDimension = []LineItemDimension{
+	LineItemDimensionUser,
+	LineItemDimensionCluster,
+}
+
+func (e LineItemDimension) IsValid() bool {
+	switch e {
+	case LineItemDimensionUser, LineItemDimensionCluster:
+		return true
+	}
+	return false
+}
+
+func (e LineItemDimension) String() string {
+	return string(e)
+}
+
+func (e *LineItemDimension) UnmarshalGQL(v interface{}) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = LineItemDimension(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid LineItemDimension", str)
+	}
+	return nil
+}
+
+func (e LineItemDimension) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
 type LoginMethod string
 
 const (
-	LoginMethodGithub       LoginMethod = "GITHUB"
-	LoginMethodGoogle       LoginMethod = "GOOGLE"
 	LoginMethodPassword     LoginMethod = "PASSWORD"
 	LoginMethodPasswordless LoginMethod = "PASSWORDLESS"
+	LoginMethodGoogle       LoginMethod = "GOOGLE"
+	LoginMethodGithub       LoginMethod = "GITHUB"
 	LoginMethodSso          LoginMethod = "SSO"
 )
 
 var AllLoginMethod = []LoginMethod{
-	LoginMethodGithub,
-	LoginMethodGoogle,
 	LoginMethodPassword,
 	LoginMethodPasswordless,
+	LoginMethodGoogle,
+	LoginMethodGithub,
 	LoginMethodSso,
 }
 
 func (e LoginMethod) IsValid() bool {
 	switch e {
-	case LoginMethodGithub, LoginMethodGoogle, LoginMethodPassword, LoginMethodPasswordless, LoginMethodSso:
+	case LoginMethodPassword, LoginMethodPasswordless, LoginMethodGoogle, LoginMethodGithub, LoginMethodSso:
 		return true
 	}
 	return false
@@ -2919,24 +3713,24 @@ func (e LoginMethod) MarshalGQL(w io.Writer) {
 type MediaType string
 
 const (
-	MediaTypeAudio MediaType = "AUDIO"
 	MediaTypeImage MediaType = "IMAGE"
+	MediaTypeVideo MediaType = "VIDEO"
+	MediaTypeAudio MediaType = "AUDIO"
 	MediaTypeOther MediaType = "OTHER"
 	MediaTypePDF   MediaType = "PDF"
-	MediaTypeVideo MediaType = "VIDEO"
 )
 
 var AllMediaType = []MediaType{
-	MediaTypeAudio,
 	MediaTypeImage,
+	MediaTypeVideo,
+	MediaTypeAudio,
 	MediaTypeOther,
 	MediaTypePDF,
-	MediaTypeVideo,
 }
 
 func (e MediaType) IsValid() bool {
 	switch e {
-	case MediaTypeAudio, MediaTypeImage, MediaTypeOther, MediaTypePDF, MediaTypeVideo:
+	case MediaTypeImage, MediaTypeVideo, MediaTypeAudio, MediaTypeOther, MediaTypePDF:
 		return true
 	}
 	return false
@@ -2966,18 +3760,18 @@ func (e MediaType) MarshalGQL(w io.Writer) {
 type MessageEntityType string
 
 const (
-	MessageEntityTypeEmoji   MessageEntityType = "EMOJI"
 	MessageEntityTypeMention MessageEntityType = "MENTION"
+	MessageEntityTypeEmoji   MessageEntityType = "EMOJI"
 )
 
 var AllMessageEntityType = []MessageEntityType{
-	MessageEntityTypeEmoji,
 	MessageEntityTypeMention,
+	MessageEntityTypeEmoji,
 }
 
 func (e MessageEntityType) IsValid() bool {
 	switch e {
-	case MessageEntityTypeEmoji, MessageEntityTypeMention:
+	case MessageEntityTypeMention, MessageEntityTypeEmoji:
 		return true
 	}
 	return false
@@ -3007,22 +3801,24 @@ func (e MessageEntityType) MarshalGQL(w io.Writer) {
 type NotificationType string
 
 const (
-	NotificationTypeIncidentUpdate NotificationType = "INCIDENT_UPDATE"
-	NotificationTypeLocked         NotificationType = "LOCKED"
-	NotificationTypeMention        NotificationType = "MENTION"
 	NotificationTypeMessage        NotificationType = "MESSAGE"
+	NotificationTypeIncidentUpdate NotificationType = "INCIDENT_UPDATE"
+	NotificationTypeMention        NotificationType = "MENTION"
+	NotificationTypeLocked         NotificationType = "LOCKED"
+	NotificationTypePending        NotificationType = "PENDING"
 )
 
 var AllNotificationType = []NotificationType{
-	NotificationTypeIncidentUpdate,
-	NotificationTypeLocked,
-	NotificationTypeMention,
 	NotificationTypeMessage,
+	NotificationTypeIncidentUpdate,
+	NotificationTypeMention,
+	NotificationTypeLocked,
+	NotificationTypePending,
 }
 
 func (e NotificationType) IsValid() bool {
 	switch e {
-	case NotificationTypeIncidentUpdate, NotificationTypeLocked, NotificationTypeMention, NotificationTypeMessage:
+	case NotificationTypeMessage, NotificationTypeIncidentUpdate, NotificationTypeMention, NotificationTypeLocked, NotificationTypePending:
 		return true
 	}
 	return false
@@ -3053,19 +3849,19 @@ type OauthProvider string
 
 const (
 	OauthProviderGithub OauthProvider = "GITHUB"
-	OauthProviderGitlab OauthProvider = "GITLAB"
 	OauthProviderGoogle OauthProvider = "GOOGLE"
+	OauthProviderGitlab OauthProvider = "GITLAB"
 )
 
 var AllOauthProvider = []OauthProvider{
 	OauthProviderGithub,
-	OauthProviderGitlab,
 	OauthProviderGoogle,
+	OauthProviderGitlab,
 }
 
 func (e OauthProvider) IsValid() bool {
 	switch e {
-	case OauthProviderGithub, OauthProviderGitlab, OauthProviderGoogle:
+	case OauthProviderGithub, OauthProviderGoogle, OauthProviderGitlab:
 		return true
 	}
 	return false
@@ -3131,21 +3927,22 @@ func (e OauthService) MarshalGQL(w io.Writer) {
 	fmt.Fprint(w, strconv.Quote(e.String()))
 }
 
+// Supported OIDC authentication methods.
 type OidcAuthMethod string
 
 const (
-	OidcAuthMethodBasic OidcAuthMethod = "BASIC"
 	OidcAuthMethodPost  OidcAuthMethod = "POST"
+	OidcAuthMethodBasic OidcAuthMethod = "BASIC"
 )
 
 var AllOidcAuthMethod = []OidcAuthMethod{
-	OidcAuthMethodBasic,
 	OidcAuthMethodPost,
+	OidcAuthMethodBasic,
 }
 
 func (e OidcAuthMethod) IsValid() bool {
 	switch e {
-	case OidcAuthMethodBasic, OidcAuthMethodPost:
+	case OidcAuthMethodPost, OidcAuthMethodBasic:
 		return true
 	}
 	return false
@@ -3172,25 +3969,70 @@ func (e OidcAuthMethod) MarshalGQL(w io.Writer) {
 	fmt.Fprint(w, strconv.Quote(e.String()))
 }
 
+type OnboardingChecklistState string
+
+const (
+	OnboardingChecklistStateNew              OnboardingChecklistState = "NEW"
+	OnboardingChecklistStateConfigured       OnboardingChecklistState = "CONFIGURED"
+	OnboardingChecklistStateConsoleInstalled OnboardingChecklistState = "CONSOLE_INSTALLED"
+	OnboardingChecklistStateFinished         OnboardingChecklistState = "FINISHED"
+)
+
+var AllOnboardingChecklistState = []OnboardingChecklistState{
+	OnboardingChecklistStateNew,
+	OnboardingChecklistStateConfigured,
+	OnboardingChecklistStateConsoleInstalled,
+	OnboardingChecklistStateFinished,
+}
+
+func (e OnboardingChecklistState) IsValid() bool {
+	switch e {
+	case OnboardingChecklistStateNew, OnboardingChecklistStateConfigured, OnboardingChecklistStateConsoleInstalled, OnboardingChecklistStateFinished:
+		return true
+	}
+	return false
+}
+
+func (e OnboardingChecklistState) String() string {
+	return string(e)
+}
+
+func (e *OnboardingChecklistState) UnmarshalGQL(v interface{}) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = OnboardingChecklistState(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid OnboardingChecklistState", str)
+	}
+	return nil
+}
+
+func (e OnboardingChecklistState) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
 type OnboardingState string
 
 const (
-	OnboardingStateActive    OnboardingState = "ACTIVE"
-	OnboardingStateInstalled OnboardingState = "INSTALLED"
 	OnboardingStateNew       OnboardingState = "NEW"
 	OnboardingStateOnboarded OnboardingState = "ONBOARDED"
+	OnboardingStateInstalled OnboardingState = "INSTALLED"
+	OnboardingStateActive    OnboardingState = "ACTIVE"
 )
 
 var AllOnboardingState = []OnboardingState{
-	OnboardingStateActive,
-	OnboardingStateInstalled,
 	OnboardingStateNew,
 	OnboardingStateOnboarded,
+	OnboardingStateInstalled,
+	OnboardingStateActive,
 }
 
 func (e OnboardingState) IsValid() bool {
 	switch e {
-	case OnboardingStateActive, OnboardingStateInstalled, OnboardingStateNew, OnboardingStateOnboarded:
+	case OnboardingStateNew, OnboardingStateOnboarded, OnboardingStateInstalled, OnboardingStateActive:
 		return true
 	}
 	return false
@@ -3220,30 +4062,30 @@ func (e OnboardingState) MarshalGQL(w io.Writer) {
 type Operation string
 
 const (
-	OperationEq     Operation = "EQ"
-	OperationGt     Operation = "GT"
-	OperationGte    Operation = "GTE"
-	OperationLt     Operation = "LT"
-	OperationLte    Operation = "LTE"
 	OperationNot    Operation = "NOT"
+	OperationGt     Operation = "GT"
+	OperationLt     Operation = "LT"
+	OperationEq     Operation = "EQ"
+	OperationGte    Operation = "GTE"
+	OperationLte    Operation = "LTE"
 	OperationPrefix Operation = "PREFIX"
 	OperationSuffix Operation = "SUFFIX"
 )
 
 var AllOperation = []Operation{
-	OperationEq,
-	OperationGt,
-	OperationGte,
-	OperationLt,
-	OperationLte,
 	OperationNot,
+	OperationGt,
+	OperationLt,
+	OperationEq,
+	OperationGte,
+	OperationLte,
 	OperationPrefix,
 	OperationSuffix,
 }
 
 func (e Operation) IsValid() bool {
 	switch e {
-	case OperationEq, OperationGt, OperationGte, OperationLt, OperationLte, OperationNot, OperationPrefix, OperationSuffix:
+	case OperationNot, OperationGt, OperationLt, OperationEq, OperationGte, OperationLte, OperationPrefix, OperationSuffix:
 		return true
 	}
 	return false
@@ -3311,29 +4153,70 @@ func (e Order) MarshalGQL(w io.Writer) {
 	fmt.Fprint(w, strconv.Quote(e.String()))
 }
 
+type PaymentPeriod string
+
+const (
+	PaymentPeriodMonthly PaymentPeriod = "MONTHLY"
+	PaymentPeriodYearly  PaymentPeriod = "YEARLY"
+)
+
+var AllPaymentPeriod = []PaymentPeriod{
+	PaymentPeriodMonthly,
+	PaymentPeriodYearly,
+}
+
+func (e PaymentPeriod) IsValid() bool {
+	switch e {
+	case PaymentPeriodMonthly, PaymentPeriodYearly:
+		return true
+	}
+	return false
+}
+
+func (e PaymentPeriod) String() string {
+	return string(e)
+}
+
+func (e *PaymentPeriod) UnmarshalGQL(v interface{}) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = PaymentPeriod(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid PaymentPeriod", str)
+	}
+	return nil
+}
+
+func (e PaymentPeriod) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
 type Permission string
 
 const (
-	PermissionBilling      Permission = "BILLING"
 	PermissionInstall      Permission = "INSTALL"
-	PermissionIntegrations Permission = "INTEGRATIONS"
 	PermissionPublish      Permission = "PUBLISH"
-	PermissionSupport      Permission = "SUPPORT"
+	PermissionBilling      Permission = "BILLING"
 	PermissionUsers        Permission = "USERS"
+	PermissionSupport      Permission = "SUPPORT"
+	PermissionIntegrations Permission = "INTEGRATIONS"
 )
 
 var AllPermission = []Permission{
-	PermissionBilling,
 	PermissionInstall,
-	PermissionIntegrations,
 	PermissionPublish,
-	PermissionSupport,
+	PermissionBilling,
 	PermissionUsers,
+	PermissionSupport,
+	PermissionIntegrations,
 }
 
 func (e Permission) IsValid() bool {
 	switch e {
-	case PermissionBilling, PermissionInstall, PermissionIntegrations, PermissionPublish, PermissionSupport, PermissionUsers:
+	case PermissionInstall, PermissionPublish, PermissionBilling, PermissionUsers, PermissionSupport, PermissionIntegrations:
 		return true
 	}
 	return false
@@ -3404,28 +4287,32 @@ func (e PlanType) MarshalGQL(w io.Writer) {
 type Provider string
 
 const (
+	ProviderGcp        Provider = "GCP"
 	ProviderAws        Provider = "AWS"
 	ProviderAzure      Provider = "AZURE"
 	ProviderCustom     Provider = "CUSTOM"
-	ProviderEquinix    Provider = "EQUINIX"
-	ProviderGcp        Provider = "GCP"
-	ProviderKind       Provider = "KIND"
 	ProviderKubernetes Provider = "KUBERNETES"
+	ProviderEquinix    Provider = "EQUINIX"
+	ProviderKind       Provider = "KIND"
+	ProviderGeneric    Provider = "GENERIC"
+	ProviderLinode     Provider = "LINODE"
 )
 
 var AllProvider = []Provider{
+	ProviderGcp,
 	ProviderAws,
 	ProviderAzure,
 	ProviderCustom,
-	ProviderEquinix,
-	ProviderGcp,
-	ProviderKind,
 	ProviderKubernetes,
+	ProviderEquinix,
+	ProviderKind,
+	ProviderGeneric,
+	ProviderLinode,
 }
 
 func (e Provider) IsValid() bool {
 	switch e {
-	case ProviderAws, ProviderAzure, ProviderCustom, ProviderEquinix, ProviderGcp, ProviderKind, ProviderKubernetes:
+	case ProviderGcp, ProviderAws, ProviderAzure, ProviderCustom, ProviderKubernetes, ProviderEquinix, ProviderKind, ProviderGeneric, ProviderLinode:
 		return true
 	}
 	return false
@@ -3493,21 +4380,65 @@ func (e RecipeItemType) MarshalGQL(w io.Writer) {
 	fmt.Fprint(w, strconv.Quote(e.String()))
 }
 
+// The release status of a repository, defaults to ALPHA, GA if it is ready for general consumption
+type ReleaseStatus string
+
+const (
+	ReleaseStatusGa    ReleaseStatus = "GA"
+	ReleaseStatusBeta  ReleaseStatus = "BETA"
+	ReleaseStatusAlpha ReleaseStatus = "ALPHA"
+)
+
+var AllReleaseStatus = []ReleaseStatus{
+	ReleaseStatusGa,
+	ReleaseStatusBeta,
+	ReleaseStatusAlpha,
+}
+
+func (e ReleaseStatus) IsValid() bool {
+	switch e {
+	case ReleaseStatusGa, ReleaseStatusBeta, ReleaseStatusAlpha:
+		return true
+	}
+	return false
+}
+
+func (e ReleaseStatus) String() string {
+	return string(e)
+}
+
+func (e *ReleaseStatus) UnmarshalGQL(v interface{}) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = ReleaseStatus(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid ReleaseStatus", str)
+	}
+	return nil
+}
+
+func (e ReleaseStatus) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
 type ResetTokenType string
 
 const (
-	ResetTokenTypeEmail    ResetTokenType = "EMAIL"
 	ResetTokenTypePassword ResetTokenType = "PASSWORD"
+	ResetTokenTypeEmail    ResetTokenType = "EMAIL"
 )
 
 var AllResetTokenType = []ResetTokenType{
-	ResetTokenTypeEmail,
 	ResetTokenTypePassword,
+	ResetTokenTypeEmail,
 }
 
 func (e ResetTokenType) IsValid() bool {
 	switch e {
-	case ResetTokenTypeEmail, ResetTokenTypePassword:
+	case ResetTokenTypePassword, ResetTokenTypeEmail:
 		return true
 	}
 	return false
@@ -3537,20 +4468,20 @@ func (e ResetTokenType) MarshalGQL(w io.Writer) {
 type RolloutStatus string
 
 const (
-	RolloutStatusFinished RolloutStatus = "FINISHED"
 	RolloutStatusQueued   RolloutStatus = "QUEUED"
 	RolloutStatusRunning  RolloutStatus = "RUNNING"
+	RolloutStatusFinished RolloutStatus = "FINISHED"
 )
 
 var AllRolloutStatus = []RolloutStatus{
-	RolloutStatusFinished,
 	RolloutStatusQueued,
 	RolloutStatusRunning,
+	RolloutStatusFinished,
 }
 
 func (e RolloutStatus) IsValid() bool {
 	switch e {
-	case RolloutStatusFinished, RolloutStatusQueued, RolloutStatusRunning:
+	case RolloutStatusQueued, RolloutStatusRunning, RolloutStatusFinished:
 		return true
 	}
 	return false
@@ -3582,16 +4513,20 @@ type ScmProvider string
 const (
 	ScmProviderGithub ScmProvider = "GITHUB"
 	ScmProviderGitlab ScmProvider = "GITLAB"
+	ScmProviderManual ScmProvider = "MANUAL"
+	ScmProviderDemo   ScmProvider = "DEMO"
 )
 
 var AllScmProvider = []ScmProvider{
 	ScmProviderGithub,
 	ScmProviderGitlab,
+	ScmProviderManual,
+	ScmProviderDemo,
 }
 
 func (e ScmProvider) IsValid() bool {
 	switch e {
-	case ScmProviderGithub, ScmProviderGitlab:
+	case ScmProviderGithub, ScmProviderGitlab, ScmProviderManual, ScmProviderDemo:
 		return true
 	}
 	return false
@@ -3618,29 +4553,73 @@ func (e ScmProvider) MarshalGQL(w io.Writer) {
 	fmt.Fprint(w, strconv.Quote(e.String()))
 }
 
+// Possible cluster sources.
+type Source string
+
+const (
+	SourceDefault Source = "DEFAULT"
+	SourceShell   Source = "SHELL"
+	SourceDemo    Source = "DEMO"
+)
+
+var AllSource = []Source{
+	SourceDefault,
+	SourceShell,
+	SourceDemo,
+}
+
+func (e Source) IsValid() bool {
+	switch e {
+	case SourceDefault, SourceShell, SourceDemo:
+		return true
+	}
+	return false
+}
+
+func (e Source) String() string {
+	return string(e)
+}
+
+func (e *Source) UnmarshalGQL(v interface{}) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = Source(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid Source", str)
+	}
+	return nil
+}
+
+func (e Source) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
 type SpecDatatype string
 
 const (
-	SpecDatatypeBool   SpecDatatype = "BOOL"
-	SpecDatatypeFloat  SpecDatatype = "FLOAT"
-	SpecDatatypeInt    SpecDatatype = "INT"
-	SpecDatatypeList   SpecDatatype = "LIST"
-	SpecDatatypeObject SpecDatatype = "OBJECT"
 	SpecDatatypeString SpecDatatype = "STRING"
+	SpecDatatypeInt    SpecDatatype = "INT"
+	SpecDatatypeFloat  SpecDatatype = "FLOAT"
+	SpecDatatypeBool   SpecDatatype = "BOOL"
+	SpecDatatypeObject SpecDatatype = "OBJECT"
+	SpecDatatypeList   SpecDatatype = "LIST"
 )
 
 var AllSpecDatatype = []SpecDatatype{
-	SpecDatatypeBool,
-	SpecDatatypeFloat,
-	SpecDatatypeInt,
-	SpecDatatypeList,
-	SpecDatatypeObject,
 	SpecDatatypeString,
+	SpecDatatypeInt,
+	SpecDatatypeFloat,
+	SpecDatatypeBool,
+	SpecDatatypeObject,
+	SpecDatatypeList,
 }
 
 func (e SpecDatatype) IsValid() bool {
 	switch e {
-	case SpecDatatypeBool, SpecDatatypeFloat, SpecDatatypeInt, SpecDatatypeList, SpecDatatypeObject, SpecDatatypeString:
+	case SpecDatatypeString, SpecDatatypeInt, SpecDatatypeFloat, SpecDatatypeBool, SpecDatatypeObject, SpecDatatypeList:
 		return true
 	}
 	return false
@@ -3708,25 +4687,69 @@ func (e TagGroup) MarshalGQL(w io.Writer) {
 	fmt.Fprint(w, strconv.Quote(e.String()))
 }
 
+// Template engines that can be used at build time.
+type TemplateType string
+
+const (
+	TemplateTypeGotemplate TemplateType = "GOTEMPLATE"
+	TemplateTypeLua        TemplateType = "LUA"
+	TemplateTypeJavascript TemplateType = "JAVASCRIPT"
+)
+
+var AllTemplateType = []TemplateType{
+	TemplateTypeGotemplate,
+	TemplateTypeLua,
+	TemplateTypeJavascript,
+}
+
+func (e TemplateType) IsValid() bool {
+	switch e {
+	case TemplateTypeGotemplate, TemplateTypeLua, TemplateTypeJavascript:
+		return true
+	}
+	return false
+}
+
+func (e TemplateType) String() string {
+	return string(e)
+}
+
+func (e *TemplateType) UnmarshalGQL(v interface{}) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = TemplateType(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid TemplateType", str)
+	}
+	return nil
+}
+
+func (e TemplateType) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
 type TestStatus string
 
 const (
-	TestStatusFailed    TestStatus = "FAILED"
 	TestStatusQueued    TestStatus = "QUEUED"
 	TestStatusRunning   TestStatus = "RUNNING"
 	TestStatusSucceeded TestStatus = "SUCCEEDED"
+	TestStatusFailed    TestStatus = "FAILED"
 )
 
 var AllTestStatus = []TestStatus{
-	TestStatusFailed,
 	TestStatusQueued,
 	TestStatusRunning,
 	TestStatusSucceeded,
+	TestStatusFailed,
 }
 
 func (e TestStatus) IsValid() bool {
 	switch e {
-	case TestStatusFailed, TestStatusQueued, TestStatusRunning, TestStatusSucceeded:
+	case TestStatusQueued, TestStatusRunning, TestStatusSucceeded, TestStatusFailed:
 		return true
 	}
 	return false
@@ -3795,20 +4818,24 @@ func (e TestType) MarshalGQL(w io.Writer) {
 type UpgradeType string
 
 const (
-	UpgradeTypeApproval UpgradeType = "APPROVAL"
-	UpgradeTypeBounce   UpgradeType = "BOUNCE"
-	UpgradeTypeDeploy   UpgradeType = "DEPLOY"
+	UpgradeTypeDeploy    UpgradeType = "DEPLOY"
+	UpgradeTypeApproval  UpgradeType = "APPROVAL"
+	UpgradeTypeBounce    UpgradeType = "BOUNCE"
+	UpgradeTypeDedicated UpgradeType = "DEDICATED"
+	UpgradeTypeConfig    UpgradeType = "CONFIG"
 )
 
 var AllUpgradeType = []UpgradeType{
+	UpgradeTypeDeploy,
 	UpgradeTypeApproval,
 	UpgradeTypeBounce,
-	UpgradeTypeDeploy,
+	UpgradeTypeDedicated,
+	UpgradeTypeConfig,
 }
 
 func (e UpgradeType) IsValid() bool {
 	switch e {
-	case UpgradeTypeApproval, UpgradeTypeBounce, UpgradeTypeDeploy:
+	case UpgradeTypeDeploy, UpgradeTypeApproval, UpgradeTypeBounce, UpgradeTypeDedicated, UpgradeTypeConfig:
 		return true
 	}
 	return false
@@ -3838,18 +4865,18 @@ func (e UpgradeType) MarshalGQL(w io.Writer) {
 type UserEventStatus string
 
 const (
-	UserEventStatusError UserEventStatus = "ERROR"
 	UserEventStatusOk    UserEventStatus = "OK"
+	UserEventStatusError UserEventStatus = "ERROR"
 )
 
 var AllUserEventStatus = []UserEventStatus{
-	UserEventStatusError,
 	UserEventStatusOk,
+	UserEventStatusError,
 }
 
 func (e UserEventStatus) IsValid() bool {
 	switch e {
-	case UserEventStatusError, UserEventStatusOk:
+	case UserEventStatusOk, UserEventStatusError:
 		return true
 	}
 	return false
@@ -3915,27 +4942,70 @@ func (e ValidationType) MarshalGQL(w io.Writer) {
 	fmt.Fprint(w, strconv.Quote(e.String()))
 }
 
+type ValueType string
+
+const (
+	ValueTypeInt    ValueType = "INT"
+	ValueTypeString ValueType = "STRING"
+	ValueTypeFloat  ValueType = "FLOAT"
+)
+
+var AllValueType = []ValueType{
+	ValueTypeInt,
+	ValueTypeString,
+	ValueTypeFloat,
+}
+
+func (e ValueType) IsValid() bool {
+	switch e {
+	case ValueTypeInt, ValueTypeString, ValueTypeFloat:
+		return true
+	}
+	return false
+}
+
+func (e ValueType) String() string {
+	return string(e)
+}
+
+func (e *ValueType) UnmarshalGQL(v interface{}) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = ValueType(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid ValueType", str)
+	}
+	return nil
+}
+
+func (e ValueType) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
 type VulnGrade string
 
 const (
-	VulnGradeCritical VulnGrade = "CRITICAL"
-	VulnGradeHigh     VulnGrade = "HIGH"
 	VulnGradeLow      VulnGrade = "LOW"
 	VulnGradeMedium   VulnGrade = "MEDIUM"
+	VulnGradeHigh     VulnGrade = "HIGH"
+	VulnGradeCritical VulnGrade = "CRITICAL"
 	VulnGradeNone     VulnGrade = "NONE"
 )
 
 var AllVulnGrade = []VulnGrade{
-	VulnGradeCritical,
-	VulnGradeHigh,
 	VulnGradeLow,
 	VulnGradeMedium,
+	VulnGradeHigh,
+	VulnGradeCritical,
 	VulnGradeNone,
 }
 
 func (e VulnGrade) IsValid() bool {
 	switch e {
-	case VulnGradeCritical, VulnGradeHigh, VulnGradeLow, VulnGradeMedium, VulnGradeNone:
+	case VulnGradeLow, VulnGradeMedium, VulnGradeHigh, VulnGradeCritical, VulnGradeNone:
 		return true
 	}
 	return false
@@ -4006,22 +5076,22 @@ func (e VulnRequirement) MarshalGQL(w io.Writer) {
 type VulnVector string
 
 const (
+	VulnVectorNetwork  VulnVector = "NETWORK"
 	VulnVectorAdjacent VulnVector = "ADJACENT"
 	VulnVectorLocal    VulnVector = "LOCAL"
-	VulnVectorNetwork  VulnVector = "NETWORK"
 	VulnVectorPhysical VulnVector = "PHYSICAL"
 )
 
 var AllVulnVector = []VulnVector{
+	VulnVectorNetwork,
 	VulnVectorAdjacent,
 	VulnVectorLocal,
-	VulnVectorNetwork,
 	VulnVectorPhysical,
 }
 
 func (e VulnVector) IsValid() bool {
 	switch e {
-	case VulnVectorAdjacent, VulnVectorLocal, VulnVectorNetwork, VulnVectorPhysical:
+	case VulnVectorNetwork, VulnVectorAdjacent, VulnVectorLocal, VulnVectorPhysical:
 		return true
 	}
 	return false
@@ -4051,20 +5121,20 @@ func (e VulnVector) MarshalGQL(w io.Writer) {
 type WebhookLogState string
 
 const (
+	WebhookLogStateSending   WebhookLogState = "SENDING"
 	WebhookLogStateDelivered WebhookLogState = "DELIVERED"
 	WebhookLogStateFailed    WebhookLogState = "FAILED"
-	WebhookLogStateSending   WebhookLogState = "SENDING"
 )
 
 var AllWebhookLogState = []WebhookLogState{
+	WebhookLogStateSending,
 	WebhookLogStateDelivered,
 	WebhookLogStateFailed,
-	WebhookLogStateSending,
 }
 
 func (e WebhookLogState) IsValid() bool {
 	switch e {
-	case WebhookLogStateDelivered, WebhookLogStateFailed, WebhookLogStateSending:
+	case WebhookLogStateSending, WebhookLogStateDelivered, WebhookLogStateFailed:
 		return true
 	}
 	return false

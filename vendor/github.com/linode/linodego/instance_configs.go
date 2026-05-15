@@ -3,7 +3,6 @@ package linodego
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"time"
 
 	"github.com/linode/linodego/internal/parseabletime"
@@ -35,6 +34,7 @@ type InstanceConfigDevice struct {
 
 // InstanceConfigDeviceMap contains SDA-SDH InstanceConfigDevice settings
 type InstanceConfigDeviceMap struct {
+	// sda-sdz
 	SDA *InstanceConfigDevice `json:"sda,omitempty"`
 	SDB *InstanceConfigDevice `json:"sdb,omitempty"`
 	SDC *InstanceConfigDevice `json:"sdc,omitempty"`
@@ -43,6 +43,66 @@ type InstanceConfigDeviceMap struct {
 	SDF *InstanceConfigDevice `json:"sdf,omitempty"`
 	SDG *InstanceConfigDevice `json:"sdg,omitempty"`
 	SDH *InstanceConfigDevice `json:"sdh,omitempty"`
+	SDI *InstanceConfigDevice `json:"sdi,omitempty"`
+	SDJ *InstanceConfigDevice `json:"sdj,omitempty"`
+	SDK *InstanceConfigDevice `json:"sdk,omitempty"`
+	SDL *InstanceConfigDevice `json:"sdl,omitempty"`
+	SDM *InstanceConfigDevice `json:"sdm,omitempty"`
+	SDN *InstanceConfigDevice `json:"sdn,omitempty"`
+	SDO *InstanceConfigDevice `json:"sdo,omitempty"`
+	SDP *InstanceConfigDevice `json:"sdp,omitempty"`
+	SDQ *InstanceConfigDevice `json:"sdq,omitempty"`
+	SDR *InstanceConfigDevice `json:"sdr,omitempty"`
+	SDS *InstanceConfigDevice `json:"sds,omitempty"`
+	SDT *InstanceConfigDevice `json:"sdt,omitempty"`
+	SDU *InstanceConfigDevice `json:"sdu,omitempty"`
+	SDV *InstanceConfigDevice `json:"sdv,omitempty"`
+	SDW *InstanceConfigDevice `json:"sdw,omitempty"`
+	SDX *InstanceConfigDevice `json:"sdx,omitempty"`
+	SDY *InstanceConfigDevice `json:"sdy,omitempty"`
+	SDZ *InstanceConfigDevice `json:"sdz,omitempty"`
+
+	// sdaa-sdaz
+	SDAA *InstanceConfigDevice `json:"sdaa,omitempty"`
+	SDAB *InstanceConfigDevice `json:"sdab,omitempty"`
+	SDAC *InstanceConfigDevice `json:"sdac,omitempty"`
+	SDAD *InstanceConfigDevice `json:"sdad,omitempty"`
+	SDAE *InstanceConfigDevice `json:"sdae,omitempty"`
+	SDAF *InstanceConfigDevice `json:"sdaf,omitempty"`
+	SDAG *InstanceConfigDevice `json:"sdag,omitempty"`
+	SDAH *InstanceConfigDevice `json:"sdah,omitempty"`
+	SDAI *InstanceConfigDevice `json:"sdai,omitempty"`
+	SDAJ *InstanceConfigDevice `json:"sdaj,omitempty"`
+	SDAK *InstanceConfigDevice `json:"sdak,omitempty"`
+	SDAL *InstanceConfigDevice `json:"sdal,omitempty"`
+	SDAM *InstanceConfigDevice `json:"sdam,omitempty"`
+	SDAN *InstanceConfigDevice `json:"sdan,omitempty"`
+	SDAO *InstanceConfigDevice `json:"sdao,omitempty"`
+	SDAP *InstanceConfigDevice `json:"sdap,omitempty"`
+	SDAQ *InstanceConfigDevice `json:"sdaq,omitempty"`
+	SDAR *InstanceConfigDevice `json:"sdar,omitempty"`
+	SDAS *InstanceConfigDevice `json:"sdas,omitempty"`
+	SDAT *InstanceConfigDevice `json:"sdat,omitempty"`
+	SDAU *InstanceConfigDevice `json:"sdau,omitempty"`
+	SDAV *InstanceConfigDevice `json:"sdav,omitempty"`
+	SDAW *InstanceConfigDevice `json:"sdaw,omitempty"`
+	SDAX *InstanceConfigDevice `json:"sdax,omitempty"`
+	SDAY *InstanceConfigDevice `json:"sday,omitempty"`
+	SDAZ *InstanceConfigDevice `json:"sdaz,omitempty"`
+
+	// sdba-sdbl
+	SDBA *InstanceConfigDevice `json:"sdba,omitempty"`
+	SDBB *InstanceConfigDevice `json:"sdbb,omitempty"`
+	SDBC *InstanceConfigDevice `json:"sdbc,omitempty"`
+	SDBD *InstanceConfigDevice `json:"sdbd,omitempty"`
+	SDBE *InstanceConfigDevice `json:"sdbe,omitempty"`
+	SDBF *InstanceConfigDevice `json:"sdbf,omitempty"`
+	SDBG *InstanceConfigDevice `json:"sdbg,omitempty"`
+	SDBH *InstanceConfigDevice `json:"sdbh,omitempty"`
+	SDBI *InstanceConfigDevice `json:"sdbi,omitempty"`
+	SDBJ *InstanceConfigDevice `json:"sdbj,omitempty"`
+	SDBK *InstanceConfigDevice `json:"sdbk,omitempty"`
+	SDBL *InstanceConfigDevice `json:"sdbl,omitempty"`
 }
 
 // InstanceConfigHelpers are Instance Config options that control Linux distribution specific tweaks
@@ -60,43 +120,31 @@ type ConfigInterfacePurpose string
 const (
 	InterfacePurposePublic ConfigInterfacePurpose = "public"
 	InterfacePurposeVLAN   ConfigInterfacePurpose = "vlan"
+	InterfacePurposeVPC    ConfigInterfacePurpose = "vpc"
 )
-
-// InstanceConfigInterface contains information about a configuration's network interface
-type InstanceConfigInterface struct {
-	IPAMAddress string                 `json:"ipam_address"`
-	Label       string                 `json:"label"`
-	Purpose     ConfigInterfacePurpose `json:"purpose"`
-}
-
-// InstanceConfigsPagedResponse represents a paginated InstanceConfig API response
-type InstanceConfigsPagedResponse struct {
-	*PageOptions
-	Data []InstanceConfig `json:"data"`
-}
 
 // InstanceConfigCreateOptions are InstanceConfig settings that can be used at creation
 type InstanceConfigCreateOptions struct {
-	Label       string                    `json:"label,omitempty"`
-	Comments    string                    `json:"comments,omitempty"`
-	Devices     InstanceConfigDeviceMap   `json:"devices"`
-	Helpers     *InstanceConfigHelpers    `json:"helpers,omitempty"`
-	Interfaces  []InstanceConfigInterface `json:"interfaces"`
-	MemoryLimit int                       `json:"memory_limit,omitempty"`
-	Kernel      string                    `json:"kernel,omitempty"`
-	InitRD      int                       `json:"init_rd,omitempty"`
-	RootDevice  *string                   `json:"root_device,omitempty"`
-	RunLevel    string                    `json:"run_level,omitempty"`
-	VirtMode    string                    `json:"virt_mode,omitempty"`
+	Label       string                                 `json:"label,omitempty"`
+	Comments    string                                 `json:"comments,omitempty"`
+	Devices     InstanceConfigDeviceMap                `json:"devices"`
+	Helpers     *InstanceConfigHelpers                 `json:"helpers,omitempty"`
+	Interfaces  []InstanceConfigInterfaceCreateOptions `json:"interfaces"`
+	MemoryLimit int                                    `json:"memory_limit,omitempty"`
+	Kernel      string                                 `json:"kernel,omitempty"`
+	InitRD      int                                    `json:"init_rd,omitempty"`
+	RootDevice  *string                                `json:"root_device,omitempty"`
+	RunLevel    string                                 `json:"run_level,omitempty"`
+	VirtMode    string                                 `json:"virt_mode,omitempty"`
 }
 
 // InstanceConfigUpdateOptions are InstanceConfig settings that can be used in updates
 type InstanceConfigUpdateOptions struct {
-	Label      string                    `json:"label,omitempty"`
-	Comments   string                    `json:"comments"`
-	Devices    *InstanceConfigDeviceMap  `json:"devices,omitempty"`
-	Helpers    *InstanceConfigHelpers    `json:"helpers,omitempty"`
-	Interfaces []InstanceConfigInterface `json:"interfaces"`
+	Label      string                                 `json:"label,omitempty"`
+	Comments   string                                 `json:"comments"`
+	Devices    *InstanceConfigDeviceMap               `json:"devices,omitempty"`
+	Helpers    *InstanceConfigHelpers                 `json:"helpers,omitempty"`
+	Interfaces []InstanceConfigInterfaceCreateOptions `json:"interfaces"`
 	// MemoryLimit 0 means unlimitted, this is not omitted
 	MemoryLimit int    `json:"memory_limit"`
 	Kernel      string `json:"kernel,omitempty"`
@@ -113,6 +161,7 @@ func (i *InstanceConfig) UnmarshalJSON(b []byte) error {
 
 	p := struct {
 		*Mask
+
 		Created *parseabletime.ParseableTime `json:"created"`
 		Updated *parseabletime.ParseableTime `json:"updated"`
 	}{
@@ -131,23 +180,27 @@ func (i *InstanceConfig) UnmarshalJSON(b []byte) error {
 
 // GetCreateOptions converts a InstanceConfig to InstanceConfigCreateOptions for use in CreateInstanceConfig
 func (i InstanceConfig) GetCreateOptions() InstanceConfigCreateOptions {
-	initrd := 0
-	if i.InitRD != nil {
-		initrd = *i.InitRD
-	}
-	return InstanceConfigCreateOptions{
+	result := InstanceConfigCreateOptions{
 		Label:       i.Label,
 		Comments:    i.Comments,
-		Devices:     *i.Devices,
 		Helpers:     i.Helpers,
-		Interfaces:  i.Interfaces,
+		Interfaces:  getInstanceConfigInterfacesCreateOptionsList(i.Interfaces),
 		MemoryLimit: i.MemoryLimit,
 		Kernel:      i.Kernel,
-		InitRD:      initrd,
 		RootDevice:  copyString(&i.RootDevice),
 		RunLevel:    i.RunLevel,
 		VirtMode:    i.VirtMode,
 	}
+
+	if i.InitRD != nil {
+		result.InitRD = *i.InitRD
+	}
+
+	if i.Devices != nil {
+		result.Devices = *i.Devices
+	}
+
+	return result
 }
 
 // GetUpdateOptions converts a InstanceConfig to InstanceConfigUpdateOptions for use in UpdateInstanceConfig
@@ -157,7 +210,7 @@ func (i InstanceConfig) GetUpdateOptions() InstanceConfigUpdateOptions {
 		Comments:    i.Comments,
 		Devices:     i.Devices,
 		Helpers:     i.Helpers,
-		Interfaces:  i.Interfaces,
+		Interfaces:  getInstanceConfigInterfacesCreateOptionsList(i.Interfaces),
 		MemoryLimit: i.MemoryLimit,
 		Kernel:      i.Kernel,
 		InitRD:      copyInt(i.InitRD),
@@ -167,94 +220,27 @@ func (i InstanceConfig) GetUpdateOptions() InstanceConfigUpdateOptions {
 	}
 }
 
-// endpointWithID gets the endpoint URL for InstanceConfigs of a given Instance
-func (InstanceConfigsPagedResponse) endpointWithID(c *Client, id int) string {
-	endpoint, err := c.InstanceConfigs.endpointWithParams(id)
-	if err != nil {
-		panic(err)
-	}
-	return endpoint
-}
-
-// appendData appends InstanceConfigs when processing paginated InstanceConfig responses
-func (resp *InstanceConfigsPagedResponse) appendData(r *InstanceConfigsPagedResponse) {
-	resp.Data = append(resp.Data, r.Data...)
-}
-
 // ListInstanceConfigs lists InstanceConfigs
 func (c *Client) ListInstanceConfigs(ctx context.Context, linodeID int, opts *ListOptions) ([]InstanceConfig, error) {
-	response := InstanceConfigsPagedResponse{}
-	err := c.listHelperWithID(ctx, &response, linodeID, opts)
-	if err != nil {
-		return nil, err
-	}
-	return response.Data, nil
+	return getPaginatedResults[InstanceConfig](ctx, c, formatAPIPath("linode/instances/%d/configs", linodeID), opts)
 }
 
 // GetInstanceConfig gets the template with the provided ID
 func (c *Client) GetInstanceConfig(ctx context.Context, linodeID int, configID int) (*InstanceConfig, error) {
-	e, err := c.InstanceConfigs.endpointWithParams(linodeID)
-	if err != nil {
-		return nil, err
-	}
-	e = fmt.Sprintf("%s/%d", e, configID)
-	r, err := coupleAPIErrors(c.R(ctx).SetResult(&InstanceConfig{}).Get(e))
-	if err != nil {
-		return nil, err
-	}
-	return r.Result().(*InstanceConfig), nil
+	e := formatAPIPath("linode/instances/%d/configs/%d", linodeID, configID)
+	return doGETRequest[InstanceConfig](ctx, c, e)
 }
 
 // CreateInstanceConfig creates a new InstanceConfig for the given Instance
-func (c *Client) CreateInstanceConfig(ctx context.Context, linodeID int, createOpts InstanceConfigCreateOptions) (*InstanceConfig, error) {
-	var body string
-	e, err := c.InstanceConfigs.endpointWithParams(linodeID)
-	if err != nil {
-		return nil, err
-	}
-
-	req := c.R(ctx).SetResult(&InstanceConfig{})
-
-	if bodyData, err := json.Marshal(createOpts); err == nil {
-		body = string(bodyData)
-	} else {
-		return nil, err
-	}
-
-	r, err := coupleAPIErrors(req.
-		SetBody(body).
-		Post(e))
-	if err != nil {
-		return nil, err
-	}
-
-	return r.Result().(*InstanceConfig), nil
+func (c *Client) CreateInstanceConfig(ctx context.Context, linodeID int, opts InstanceConfigCreateOptions) (*InstanceConfig, error) {
+	e := formatAPIPath("linode/instances/%d/configs", linodeID)
+	return doPOSTRequest[InstanceConfig](ctx, c, e, opts)
 }
 
 // UpdateInstanceConfig update an InstanceConfig for the given Instance
-func (c *Client) UpdateInstanceConfig(ctx context.Context, linodeID int, configID int, updateOpts InstanceConfigUpdateOptions) (*InstanceConfig, error) {
-	var body string
-	e, err := c.InstanceConfigs.endpointWithParams(linodeID)
-	if err != nil {
-		return nil, err
-	}
-	e = fmt.Sprintf("%s/%d", e, configID)
-	req := c.R(ctx).SetResult(&InstanceConfig{})
-
-	if bodyData, err := json.Marshal(updateOpts); err == nil {
-		body = string(bodyData)
-	} else {
-		return nil, err
-	}
-
-	r, err := coupleAPIErrors(req.
-		SetBody(body).
-		Put(e))
-	if err != nil {
-		return nil, err
-	}
-
-	return r.Result().(*InstanceConfig), nil
+func (c *Client) UpdateInstanceConfig(ctx context.Context, linodeID int, configID int, opts InstanceConfigUpdateOptions) (*InstanceConfig, error) {
+	e := formatAPIPath("linode/instances/%d/configs/%d", linodeID, configID)
+	return doPUTRequest[InstanceConfig](ctx, c, e, opts)
 }
 
 // RenameInstanceConfig renames an InstanceConfig
@@ -264,12 +250,6 @@ func (c *Client) RenameInstanceConfig(ctx context.Context, linodeID int, configI
 
 // DeleteInstanceConfig deletes a Linode InstanceConfig
 func (c *Client) DeleteInstanceConfig(ctx context.Context, linodeID int, configID int) error {
-	e, err := c.InstanceConfigs.endpointWithParams(linodeID)
-	if err != nil {
-		return err
-	}
-	e = fmt.Sprintf("%s/%d", e, configID)
-
-	_, err = coupleAPIErrors(c.R(ctx).Delete(e))
-	return err
+	e := formatAPIPath("linode/instances/%d/configs/%d", linodeID, configID)
+	return doDELETERequest(ctx, c, e)
 }

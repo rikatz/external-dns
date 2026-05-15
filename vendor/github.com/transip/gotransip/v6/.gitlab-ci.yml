@@ -11,23 +11,23 @@ stages:
 
 analyze:lint:
   stage: analyze
-  image: golangci/golangci-lint:v1.45
+  image: golangci/golangci-lint:v1.57
   script:
     - golangci-lint run -v
   tags:
     - k8s-tbk
 
-lint:golint:
+lint:gofmt:
   stage: lint
   script:
-    - ci/lint.sh
+    - ci/gofmt.sh
   tags:
     - k8s-tbk
 
 lint:vet:
   stage: lint
   script:
-    - ci/vet.sh
+    - go vet ./...
   tags:
     - k8s-tbk
 
@@ -41,7 +41,7 @@ lint:modtidy:
 test:go:
   stage: test
   script:
-    - ci/test.sh
+    - go test ./...
   tags:
     - k8s-tbk
 

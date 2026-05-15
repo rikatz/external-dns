@@ -1,4 +1,4 @@
-// Copyright (c) 2018-2022, Maxime Soulé
+// Copyright (c) 2018-2025, Maxime Soulé
 // All rights reserved.
 //
 // This source code is licensed under the BSD-style license found in the
@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// allOperators lists the 62 operators.
+// allOperators lists the 70 operators.
 // nil means not usable in JSON().
 var allOperators = map[string]any{
 	"All":          All,
@@ -28,6 +28,9 @@ var allOperators = map[string]any{
 	"ContainsKey":  ContainsKey,
 	"Delay":        nil,
 	"Empty":        Empty,
+	"ErrorIs":      nil,
+	"First":        First,
+	"Grep":         Grep,
 	"Gt":           Gt,
 	"Gte":          Gte,
 	"HasPrefix":    HasPrefix,
@@ -37,8 +40,10 @@ var allOperators = map[string]any{
 	"JSON":         nil,
 	"JSONPointer":  JSONPointer,
 	"Keys":         Keys,
+	"Last":         Last,
 	"Lax":          nil,
 	"Len":          Len,
+	"List":         nil,
 	"Lt":           Lt,
 	"Lte":          Lte,
 	"Map":          nil,
@@ -57,11 +62,14 @@ var allOperators = map[string]any{
 	"Ptr":          nil,
 	"Re":           Re,
 	"ReAll":        ReAll,
+	"Recv":         nil,
 	"SStruct":      nil,
 	"Set":          Set,
 	"Shallow":      nil,
 	"Slice":        nil,
 	"Smuggle":      nil,
+	"Sort":         Sort,
+	"Sorted":       Sorted,
 	"String":       nil,
 	"Struct":       nil,
 	"SubBagOf":     SubBagOf,
@@ -126,6 +134,10 @@ func CmpAny(t TestingT, got any, expectedValues []any, args ...any) bool {
 //	td.Cmp(t, got, td.Array(model, expectedEntries), args...)
 //
 // See [Array] for details.
+//
+// [Array] optional parameter expectedEntries is here mandatory.
+// nil value should be passed to mimic its absence in
+// original [Array] call.
 //
 // Returns true if the test is OK, false if it fails.
 //
@@ -314,6 +326,69 @@ func CmpEmpty(t TestingT, got any, args ...any) bool {
 	return Cmp(t, got, Empty(), args...)
 }
 
+// CmpErrorIs is a shortcut for:
+//
+//	td.Cmp(t, got, td.ErrorIs(expectedError), args...)
+//
+// See [ErrorIs] for details.
+//
+// Returns true if the test is OK, false if it fails.
+//
+// If t is a [*T] then its Config field is inherited.
+//
+// args... are optional and allow to name the test. This name is
+// used in case of failure to qualify the test. If len(args) > 1 and
+// the first item of args is a string and contains a '%' rune then
+// [fmt.Fprintf] is used to compose the name, else args are passed to
+// [fmt.Fprint]. Do not forget it is the name of the test, not the
+// reason of a potential failure.
+func CmpErrorIs(t TestingT, got, expectedError any, args ...any) bool {
+	t.Helper()
+	return Cmp(t, got, ErrorIs(expectedError), args...)
+}
+
+// CmpFirst is a shortcut for:
+//
+//	td.Cmp(t, got, td.First(filter, expectedValue), args...)
+//
+// See [First] for details.
+//
+// Returns true if the test is OK, false if it fails.
+//
+// If t is a [*T] then its Config field is inherited.
+//
+// args... are optional and allow to name the test. This name is
+// used in case of failure to qualify the test. If len(args) > 1 and
+// the first item of args is a string and contains a '%' rune then
+// [fmt.Fprintf] is used to compose the name, else args are passed to
+// [fmt.Fprint]. Do not forget it is the name of the test, not the
+// reason of a potential failure.
+func CmpFirst(t TestingT, got, filter, expectedValue any, args ...any) bool {
+	t.Helper()
+	return Cmp(t, got, First(filter, expectedValue), args...)
+}
+
+// CmpGrep is a shortcut for:
+//
+//	td.Cmp(t, got, td.Grep(filter, expectedValue), args...)
+//
+// See [Grep] for details.
+//
+// Returns true if the test is OK, false if it fails.
+//
+// If t is a [*T] then its Config field is inherited.
+//
+// args... are optional and allow to name the test. This name is
+// used in case of failure to qualify the test. If len(args) > 1 and
+// the first item of args is a string and contains a '%' rune then
+// [fmt.Fprintf] is used to compose the name, else args are passed to
+// [fmt.Fprint]. Do not forget it is the name of the test, not the
+// reason of a potential failure.
+func CmpGrep(t TestingT, got, filter, expectedValue any, args ...any) bool {
+	t.Helper()
+	return Cmp(t, got, Grep(filter, expectedValue), args...)
+}
+
 // CmpGt is a shortcut for:
 //
 //	td.Cmp(t, got, td.Gt(minExpectedValue), args...)
@@ -482,6 +557,27 @@ func CmpKeys(t TestingT, got, val any, args ...any) bool {
 	return Cmp(t, got, Keys(val), args...)
 }
 
+// CmpLast is a shortcut for:
+//
+//	td.Cmp(t, got, td.Last(filter, expectedValue), args...)
+//
+// See [Last] for details.
+//
+// Returns true if the test is OK, false if it fails.
+//
+// If t is a [*T] then its Config field is inherited.
+//
+// args... are optional and allow to name the test. This name is
+// used in case of failure to qualify the test. If len(args) > 1 and
+// the first item of args is a string and contains a '%' rune then
+// [fmt.Fprintf] is used to compose the name, else args are passed to
+// [fmt.Fprint]. Do not forget it is the name of the test, not the
+// reason of a potential failure.
+func CmpLast(t TestingT, got, filter, expectedValue any, args ...any) bool {
+	t.Helper()
+	return Cmp(t, got, Last(filter, expectedValue), args...)
+}
+
 // CmpLax is a shortcut for:
 //
 //	td.Cmp(t, got, td.Lax(expectedValue), args...)
@@ -522,6 +618,27 @@ func CmpLax(t TestingT, got, expectedValue any, args ...any) bool {
 func CmpLen(t TestingT, got, expectedLen any, args ...any) bool {
 	t.Helper()
 	return Cmp(t, got, Len(expectedLen), args...)
+}
+
+// CmpList is a shortcut for:
+//
+//	td.Cmp(t, got, td.List(expectedValues...), args...)
+//
+// See [List] for details.
+//
+// Returns true if the test is OK, false if it fails.
+//
+// If t is a [*T] then its Config field is inherited.
+//
+// args... are optional and allow to name the test. This name is
+// used in case of failure to qualify the test. If len(args) > 1 and
+// the first item of args is a string and contains a '%' rune then
+// [fmt.Fprintf] is used to compose the name, else args are passed to
+// [fmt.Fprint]. Do not forget it is the name of the test, not the
+// reason of a potential failure.
+func CmpList(t TestingT, got any, expectedValues []any, args ...any) bool {
+	t.Helper()
+	return Cmp(t, got, List(expectedValues...), args...)
 }
 
 // CmpLt is a shortcut for:
@@ -571,6 +688,10 @@ func CmpLte(t TestingT, got, maxExpectedValue any, args ...any) bool {
 //	td.Cmp(t, got, td.Map(model, expectedEntries), args...)
 //
 // See [Map] for details.
+//
+// [Map] optional parameter expectedEntries is here mandatory.
+// nil value should be passed to mimic its absence in
+// original [Map] call.
 //
 // Returns true if the test is OK, false if it fails.
 //
@@ -910,6 +1031,31 @@ func CmpReAll(t TestingT, got, reg, capture any, args ...any) bool {
 	return Cmp(t, got, ReAll(reg, capture), args...)
 }
 
+// CmpRecv is a shortcut for:
+//
+//	td.Cmp(t, got, td.Recv(expectedValue, timeout), args...)
+//
+// See [Recv] for details.
+//
+// [Recv] optional parameter timeout is here mandatory.
+// 0 value should be passed to mimic its absence in
+// original [Recv] call.
+//
+// Returns true if the test is OK, false if it fails.
+//
+// If t is a [*T] then its Config field is inherited.
+//
+// args... are optional and allow to name the test. This name is
+// used in case of failure to qualify the test. If len(args) > 1 and
+// the first item of args is a string and contains a '%' rune then
+// [fmt.Fprintf] is used to compose the name, else args are passed to
+// [fmt.Fprint]. Do not forget it is the name of the test, not the
+// reason of a potential failure.
+func CmpRecv(t TestingT, got, expectedValue any, timeout time.Duration, args ...any) bool {
+	t.Helper()
+	return Cmp(t, got, Recv(expectedValue, timeout), args...)
+}
+
 // CmpSet is a shortcut for:
 //
 //	td.Cmp(t, got, td.Set(expectedItems...), args...)
@@ -958,6 +1104,10 @@ func CmpShallow(t TestingT, got, expectedPtr any, args ...any) bool {
 //
 // See [Slice] for details.
 //
+// [Slice] optional parameter expectedEntries is here mandatory.
+// nil value should be passed to mimic its absence in
+// original [Slice] call.
+//
 // Returns true if the test is OK, false if it fails.
 //
 // If t is a [*T] then its Config field is inherited.
@@ -992,6 +1142,52 @@ func CmpSlice(t TestingT, got, model any, expectedEntries ArrayEntries, args ...
 func CmpSmuggle(t TestingT, got, fn, expectedValue any, args ...any) bool {
 	t.Helper()
 	return Cmp(t, got, Smuggle(fn, expectedValue), args...)
+}
+
+// CmpSort is a shortcut for:
+//
+//	td.Cmp(t, got, td.Sort(how, expectedValue), args...)
+//
+// See [Sort] for details.
+//
+// Returns true if the test is OK, false if it fails.
+//
+// If t is a [*T] then its Config field is inherited.
+//
+// args... are optional and allow to name the test. This name is
+// used in case of failure to qualify the test. If len(args) > 1 and
+// the first item of args is a string and contains a '%' rune then
+// [fmt.Fprintf] is used to compose the name, else args are passed to
+// [fmt.Fprint]. Do not forget it is the name of the test, not the
+// reason of a potential failure.
+func CmpSort(t TestingT, got, how, expectedValue any, args ...any) bool {
+	t.Helper()
+	return Cmp(t, got, Sort(how, expectedValue), args...)
+}
+
+// CmpSorted is a shortcut for:
+//
+//	td.Cmp(t, got, td.Sorted(how), args...)
+//
+// See [Sorted] for details.
+//
+// [Sorted] optional parameter how is here mandatory.
+// nil value should be passed to mimic its absence in
+// original [Sorted] call.
+//
+// Returns true if the test is OK, false if it fails.
+//
+// If t is a [*T] then its Config field is inherited.
+//
+// args... are optional and allow to name the test. This name is
+// used in case of failure to qualify the test. If len(args) > 1 and
+// the first item of args is a string and contains a '%' rune then
+// [fmt.Fprintf] is used to compose the name, else args are passed to
+// [fmt.Fprint]. Do not forget it is the name of the test, not the
+// reason of a potential failure.
+func CmpSorted(t TestingT, got, how any, args ...any) bool {
+	t.Helper()
+	return Cmp(t, got, Sorted(how), args...)
 }
 
 // CmpSStruct is a shortcut for:
@@ -1113,6 +1309,10 @@ func CmpSubJSONOf(t TestingT, got, expectedJSON any, params []any, args ...any) 
 //
 // See [SubMapOf] for details.
 //
+// [SubMapOf] optional parameter expectedEntries is here mandatory.
+// nil value should be passed to mimic its absence in
+// original [SubMapOf] call.
+//
 // Returns true if the test is OK, false if it fails.
 //
 // If t is a [*T] then its Config field is inherited.
@@ -1197,6 +1397,10 @@ func CmpSuperJSONOf(t TestingT, got, expectedJSON any, params []any, args ...any
 //
 // See [SuperMapOf] for details.
 //
+// [SuperMapOf] optional parameter expectedEntries is here mandatory.
+// nil value should be passed to mimic its absence in
+// original [SuperMapOf] call.
+//
 // Returns true if the test is OK, false if it fails.
 //
 // If t is a [*T] then its Config field is inherited.
@@ -1238,6 +1442,10 @@ func CmpSuperSetOf(t TestingT, got any, expectedItems []any, args ...any) bool {
 //	td.Cmp(t, got, td.SuperSliceOf(model, expectedEntries), args...)
 //
 // See [SuperSliceOf] for details.
+//
+// [SuperSliceOf] optional parameter expectedEntries is here mandatory.
+// nil value should be passed to mimic its absence in
+// original [SuperSliceOf] call.
 //
 // Returns true if the test is OK, false if it fails.
 //

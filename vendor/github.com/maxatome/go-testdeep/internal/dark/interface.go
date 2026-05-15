@@ -8,7 +8,14 @@ package dark
 
 import (
 	"reflect"
+
+	"github.com/maxatome/go-testdeep/internal/or"
+	"github.com/maxatome/go-testdeep/internal/spew"
 )
+
+// UnsafeDisabled is a build-time constant which specifies whether or
+// not access to the unsafe package is available.
+const UnsafeDisabled = spew.UnsafeDisabled
 
 // GetInterface does its best to return the data behind val. If force
 // is true, it tries to bypass golang protections using the unsafe
@@ -26,7 +33,7 @@ var GetInterface = func(val reflect.Value, force bool) (any, bool) {
 	}
 
 	if force {
-		val = unsafeReflectValue(val)
+		val = spew.UnsafeReflectValue(val)
 		if val.CanInterface() {
 			return val.Interface(), true
 		}
@@ -47,9 +54,7 @@ var GetInterface = func(val reflect.Value, force bool) (any, bool) {
 // fails (struct private + non-copyable field), it panics.
 func MustGetInterface(val reflect.Value) any {
 	ret, ok := GetInterface(val, true)
-	if ok {
-		return ret
-	}
-	panic("dark.GetInterface() does not handle private " +
-		val.Kind().String() + " kind")
+	or.Panic(ok,
+		"dark.GetInterface() does not handle private ", val.Kind(), " kind")
+	return ret
 }

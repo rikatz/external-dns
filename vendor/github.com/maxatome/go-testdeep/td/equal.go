@@ -40,11 +40,18 @@ func deepValueEqualFinal(ctx ctxerr.Context, got, expected reflect.Value) (err *
 	return
 }
 
-func deepValueEqualFinalOK(ctx ctxerr.Context, got, expected reflect.Value) bool {
+func deepValueEqualFinalOK(ctx ctxerr.Context, got, expected reflect.Value) (bool, *ctxerr.Error) {
 	ctx = ctx.ResetErrors()
 	ctx.BooleanError = true
 
-	return deepValueEqualFinal(ctx, got, expected) == nil
+	if err := deepValueEqualFinal(ctx, got, expected); err != nil {
+		if err == ctxerr.BooleanError {
+			return false, nil
+		}
+		// The error is a user error
+		return false, err
+	}
+	return true, nil
 }
 
 // nilHandler is called when one of got or expected is nil (but never
@@ -55,7 +62,9 @@ func nilHandler(ctx ctxerr.Context, got, expected reflect.Value) *ctxerr.Error {
 	if expected.IsValid() { // here: !got.IsValid()
 		if expected.Type().Implements(testDeeper) {
 			curOperator := dark.MustGetInterface(expected).(TestDeep)
-			ctx.CurOperator = curOperator
+			if curOperator.GetLocation().IsInitialized() {
+				ctx.CurOperator = curOperator
+			}
 			if curOperator.HandleInvalid() {
 				return curOperator.Match(ctx, got)
 			}
@@ -125,10 +134,12 @@ func resolveAnchor(ctx ctxerr.Context, v reflect.Value) (reflect.Value, bool) {
 }
 
 func deepValueEqual(ctx ctxerr.Context, got, expected reflect.Value) (err *ctxerr.Error) {
-	// got must not implement testDeeper
-	if got.IsValid() && got.Type().Implements(testDeeper) {
-		panic(color.Bad("Found a TestDeep operator in got param, " +
-			"can only use it in expected one!"))
+	if !ctx.TestDeepInGotOK {
+		// got must not implement testDeeper
+		if got.IsValid() && got.Type().Implements(testDeeper) {
+			panic(color.Bad("Found a TestDeep operator in got param, " +
+				"can only use it in expected one!"))
+		}
 	}
 
 	// Try to see if a TestDeep operator is anchored in expected
@@ -136,16 +147,9 @@ func deepValueEqual(ctx ctxerr.Context, got, expected reflect.Value) (err *ctxer
 		expected = op
 	}
 
-	if !got.IsValid() || !expected.IsValid() {
-		if got.IsValid() == expected.IsValid() {
-			return
-		}
-		return nilHandler(ctx, got, expected)
-	}
-
-	// Check if a Smuggle hook matches got type
-	if handled, e := ctx.Hooks.Smuggle(&got); handled {
-		if e != nil {
+	if got.IsValid() {
+		// Check if a Smuggle hook matches got type
+		if handled, e := ctx.Hooks.Smuggle(&got); handled && e != nil {
 			// ctx.BooleanError is always false here as hooks cannot be set globally
 			return ctx.CollectError(&ctxerr.Error{
 				Message:  e.Error(),
@@ -153,6 +157,13 @@ func deepValueEqual(ctx ctxerr.Context, got, expected reflect.Value) (err *ctxer
 				Expected: expected,
 			})
 		}
+	}
+
+	if !got.IsValid() || !expected.IsValid() {
+		if got.IsValid() == expected.IsValid() {
+			return
+		}
+		return nilHandler(ctx, got, expected)
 	}
 
 	// Check if a Cmp hook matches got & expected types
@@ -199,11 +210,24 @@ func deepValueEqual(ctx ctxerr.Context, got, expected reflect.Value) (err *ctxer
 				}
 			}
 
-			ctx.CurOperator = curOperator
+			if curOperator.GetLocation().IsInitialized() {
+				ctx.CurOperator = curOperator
+			}
 			return curOperator.Match(ctx, got)
 		}
 
 		// expected is not a TestDeep operator
+
+		if got.Type() == recvKindType || expected.Type() == recvKindType {
+			if ctx.BooleanError {
+				return ctxerr.BooleanError
+			}
+			return ctx.CollectError(&ctxerr.Error{
+				Message:  "values differ",
+				Got:      got,
+				Expected: expected,
+			})
+		}
 
 		if ctx.BeLax && types.IsConvertible(expected, got.Type()) {
 			return deepValueEqual(ctx, got, expected.Convert(got.Type()))
@@ -290,31 +314,30 @@ func deepValueEqual(ctx ctxerr.Context, got, expected reflect.Value) (err *ctxer
 				return
 			}
 		}
-
-		if gotLen != expectedLen {
-			res := tdSetResult{
-				Kind: itemsSetResult,
-				// do not sort Extra/Mising here
-			}
-
-			if gotLen > expectedLen {
-				res.Extra = make([]reflect.Value, gotLen-expectedLen)
-				for i := expectedLen; i < gotLen; i++ {
-					res.Extra[i-expectedLen] = got.Index(i)
-				}
-			} else {
-				res.Missing = make([]reflect.Value, expectedLen-gotLen)
-				for i := gotLen; i < expectedLen; i++ {
-					res.Missing[i-gotLen] = expected.Index(i)
-				}
-			}
-
-			return ctx.CollectError(&ctxerr.Error{
-				Message: fmt.Sprintf("comparing slices, from index #%d", maxLen),
-				Summary: res.Summary(),
-			})
+		if gotLen == expectedLen {
+			return
 		}
-		return
+
+		res := tdSetResult{
+			Kind: itemsSetResult,
+			// do not sort Extra/Mising here
+		}
+
+		if gotLen > expectedLen {
+			res.Extra = make([]reflect.Value, gotLen-expectedLen)
+			for i := expectedLen; i < gotLen; i++ {
+				res.Extra[i-expectedLen] = got.Index(i)
+			}
+		} else {
+			res.Missing = make([]reflect.Value, expectedLen-gotLen)
+			for i := gotLen; i < expectedLen; i++ {
+				res.Missing[i-gotLen] = expected.Index(i)
+			}
+		}
+		return ctx.CollectError(&ctxerr.Error{
+			Message: fmt.Sprintf("comparing slices, from index #%d", maxLen),
+			Summary: res.Summary(),
+		})
 
 	case reflect.Interface:
 		return deepValueEqual(ctx, got.Elem(), expected.Elem())

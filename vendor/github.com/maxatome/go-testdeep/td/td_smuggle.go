@@ -1,4 +1,4 @@
-// Copyright (c) 2018-2021, Maxime Soulé
+// Copyright (c) 2018-2024, Maxime Soulé
 // All rights reserved.
 //
 // This source code is licensed under the BSD-style license found in the
@@ -9,27 +9,34 @@ package td
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"reflect"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/maxatome/go-testdeep/internal/ctxerr"
 	"github.com/maxatome/go-testdeep/internal/types"
+	"github.com/maxatome/go-testdeep/internal/util"
 )
 
-// SmuggledGot can be returned by a Smuggle function to name the
+// SmuggledGot can be returned by a [Smuggle] function to name the
 // transformed / returned value.
 type SmuggledGot struct {
 	Name string
-	Got  interface{}
+	Got  any
 }
 
 const smuggled = "<smuggled>"
 
-// strconv.ParseComplex only exists from go1.15.
-var parseComplex func(string, int) (complex128, error)
+var (
+	smuggleFnsMu sync.Mutex
+	smuggleFns   = map[any]reflect.Value{}
+
+	nilError = reflect.New(types.Error).Elem()
+)
 
 func (s SmuggledGot) contextAndGot(ctx ctxerr.Context) (ctxerr.Context, reflect.Value) {
 	// If the Name starts with a Letter, prefix it by a "."
@@ -50,6 +57,7 @@ type tdSmuggle struct {
 	tdSmugglerBase
 	function reflect.Value
 	argType  reflect.Type
+	str      string
 }
 
 var _ TestDeep = &tdSmuggle{}
@@ -64,10 +72,11 @@ var smuggleValueType = reflect.TypeOf(smuggleValue{})
 type smuggleField struct {
 	Name    string
 	Indexed bool
+	Method  bool
 }
 
 func joinFieldsPath(path []smuggleField) string {
-	var buf bytes.Buffer
+	var buf strings.Builder
 	for i, part := range path {
 		if part.Indexed {
 			fmt.Fprintf(&buf, "[%s]", part.Name)
@@ -76,6 +85,9 @@ func joinFieldsPath(path []smuggleField) string {
 				buf.WriteByte('.')
 			}
 			buf.WriteString(part.Name)
+			if part.Method {
+				buf.WriteString("()")
+			}
 		}
 	}
 	return buf.String()
@@ -83,9 +95,10 @@ func joinFieldsPath(path []smuggleField) string {
 
 func splitFieldsPath(origPath string) ([]smuggleField, error) {
 	if origPath == "" {
-		return nil, fmt.Errorf("FIELD_PATH cannot be empty")
+		return nil, fmt.Errorf("FIELDS_PATH cannot be empty")
 	}
 
+	privateField := ""
 	var res []smuggleField
 	for path := origPath; len(path) > 0; {
 		r, _ := utf8.DecodeRuneInString(path)
@@ -94,22 +107,22 @@ func splitFieldsPath(origPath string) ([]smuggleField, error) {
 			path = path[1:]
 			end := strings.IndexByte(path, ']')
 			if end < 0 {
-				return nil, fmt.Errorf("cannot find final ']' in FIELD_PATH %q", origPath)
+				return nil, fmt.Errorf("cannot find final ']' in FIELDS_PATH %q", origPath)
 			}
 			res = append(res, smuggleField{Name: path[:end], Indexed: true})
 			path = path[end+1:]
 
 		case '.':
 			if len(res) == 0 {
-				return nil, fmt.Errorf("'.' cannot be the first rune in FIELD_PATH %q", origPath)
+				return nil, fmt.Errorf("'.' cannot be the first rune in FIELDS_PATH %q", origPath)
 			}
 			path = path[1:]
 			if path == "" {
-				return nil, fmt.Errorf("final '.' in FIELD_PATH %q is not allowed", origPath)
+				return nil, fmt.Errorf("final '.' in FIELDS_PATH %q is not allowed", origPath)
 			}
 			r, _ = utf8.DecodeRuneInString(path)
 			if r == '.' || r == '[' {
-				return nil, fmt.Errorf("unexpected %q after '.' in FIELD_PATH %q", r, origPath)
+				return nil, fmt.Errorf("unexpected %q after '.' in FIELDS_PATH %q", r, origPath)
 			}
 			fallthrough
 
@@ -122,12 +135,33 @@ func splitFieldsPath(origPath string) ([]smuggleField, error) {
 				field, path = path[:end], path[end:]
 			}
 
-			for j, r := range field {
-				if !unicode.IsLetter(r) && (j == 0 || !unicode.IsNumber(r)) {
-					return nil, fmt.Errorf("unexpected %q in field name %q in FIELDS_PATH %q", r, field, origPath)
+			if strings.HasSuffix(field, "()") {
+				if len(field) == 2 {
+					return nil, fmt.Errorf("missing method name before () in FIELDS_PATH %q", origPath)
 				}
+				for j, r := range field[:len(field)-2] {
+					if j == 0 && !unicode.IsUpper(r) {
+						return nil, fmt.Errorf("method name %q is not public in FIELDS_PATH %q", field, origPath)
+					}
+					if !unicode.IsLetter(r) && !unicode.IsNumber(r) {
+						return nil, fmt.Errorf("unexpected %q in method name %q in FIELDS_PATH %q", r, field, origPath)
+					}
+				}
+				if privateField != "" {
+					return nil, fmt.Errorf("cannot call method %s as it is based on an unexported field %q in FIELDS_PATH %q", field, privateField, origPath)
+				}
+				res = append(res, smuggleField{Name: field[:len(field)-2], Method: true})
+			} else {
+				for j, r := range field {
+					if privateField == "" && j == 0 && !unicode.IsUpper(r) {
+						privateField = field
+					}
+					if !unicode.IsLetter(r) && (j == 0 || !unicode.IsNumber(r)) {
+						return nil, fmt.Errorf("unexpected %q in field name %q in FIELDS_PATH %q", r, field, origPath)
+					}
+				}
+				res = append(res, smuggleField{Name: field})
 			}
-			res = append(res, smuggleField{Name: field})
 		}
 	}
 	return res, nil
@@ -137,17 +171,73 @@ func nilFieldErr(path []smuggleField) error {
 	return fmt.Errorf("field %q is nil", joinFieldsPath(path))
 }
 
-func buildFieldsPathFn(path string) (func(interface{}) (smuggleValue, error), error) {
+func buildFieldsPathFn(path string) (func(any) (smuggleValue, error), error) {
 	parts, err := splitFieldsPath(path)
 	if err != nil {
 		return nil, err
 	}
 
-	return func(got interface{}) (smuggleValue, error) {
+	return func(got any) (smuggleValue, error) {
 		vgot := reflect.ValueOf(got)
 
 		for idxPart, field := range parts {
+			if field.Method {
+				var method reflect.Value
+				for {
+					method = vgot.MethodByName(field.Name)
+					if !method.IsValid() {
+						switch vgot.Kind() {
+						case reflect.Interface, reflect.Ptr:
+							if !vgot.IsNil() {
+								vgot = vgot.Elem()
+								continue
+							}
+							return smuggleValue{}, nilFieldErr(parts[:idxPart])
+						}
+						if idxPart > 0 {
+							return smuggleValue{}, fmt.Errorf(
+								"field %s (type %s) does not implement %s() method",
+								joinFieldsPath(parts[:idxPart]),
+								vgot.Type(),
+								field.Name)
+						}
+						return smuggleValue{}, fmt.Errorf(
+							"type %s has no method %s()", vgot.Type(), field.Name)
+					}
+					break
+				}
+				mt := method.Type()
+				if mt.NumIn() != 0 ||
+					(mt.NumOut() != 1 && (mt.NumOut() != 2 || mt.Out(1) != types.Error)) {
+					return smuggleValue{}, fmt.Errorf(
+						"cannot call %s, signature %s not handled, only func() A or func() (A, error) allowed",
+						joinFieldsPath(parts[:idxPart+1]),
+						method.Type())
+				}
+				var ret []reflect.Value
+				var panicked any
+				func() {
+					defer func() { panicked = recover() }()
+					ret = method.Call(nil)
+				}()
+				if panicked != nil {
+					return smuggleValue{}, fmt.Errorf(
+						"method %s panicked: %v",
+						joinFieldsPath(parts[:idxPart+1]),
+						panicked)
+				}
+				if len(ret) == 2 && !ret[1].IsNil() {
+					return smuggleValue{}, fmt.Errorf(
+						"method %s returned an error: %w",
+						joinFieldsPath(parts[:idxPart+1]),
+						ret[1].Interface().(error))
+				}
+				vgot = ret[0]
+				continue
+			}
+
 			// Resolve all interface and pointer dereferences
+			origKind := vgot.Kind()
 			for {
 				switch vgot.Kind() {
 				case reflect.Interface, reflect.Ptr:
@@ -170,13 +260,27 @@ func buildFieldsPathFn(path string) (func(interface{}) (smuggleValue, error), er
 					}
 					continue
 				}
-				if idxPart == 0 {
-					return smuggleValue{},
-						fmt.Errorf("it is a %s and should be a struct", vgot.Kind())
+				// Accept map but only map[string]…
+				if vgot.Kind() != reflect.Map ||
+					vgot.Type().Key().Kind() != reflect.String {
+					deref := ""
+					if origKind != vgot.Kind() {
+						deref = " (after dereferencing)"
+					}
+					if idxPart == 0 {
+						return smuggleValue{}, fmt.Errorf(
+							"it is a %s%s and should be a struct or a map[string]…",
+							vgot.Kind(), deref)
+					}
+					if parts[idxPart-1].Method {
+						return smuggleValue{}, fmt.Errorf(
+							"method %s returned a %s%s and should be a struct or a map[string]…",
+							joinFieldsPath(parts[:idxPart]), vgot.Kind(), deref)
+					}
+					return smuggleValue{}, fmt.Errorf(
+						"field %q is a %s%s and should be a struct or a map[string]…",
+						joinFieldsPath(parts[:idxPart]), vgot.Kind(), deref)
 				}
-				return smuggleValue{}, fmt.Errorf(
-					"field %q is a %s and should be a struct",
-					joinFieldsPath(parts[:idxPart]), vgot.Kind())
 			}
 
 			switch vgot.Kind() {
@@ -211,17 +315,13 @@ func buildFieldsPathFn(path string) (func(interface{}) (smuggleValue, error), er
 					}
 					vkey = reflect.ValueOf(f).Convert(tkey)
 				case reflect.Complex64, reflect.Complex128:
-					if parseComplex != nil {
-						c, err := parseComplex(field.Name, 128)
-						if err != nil {
-							return smuggleValue{}, fmt.Errorf(
-								"field %q, %q is not a complex number and so cannot match %s map key type",
-								joinFieldsPath(parts[:idxPart+1]), field.Name, tkey)
-						}
-						vkey = reflect.ValueOf(c).Convert(tkey)
-						break
+					c, err := strconv.ParseComplex(field.Name, 128)
+					if err != nil {
+						return smuggleValue{}, fmt.Errorf(
+							"field %q, %q is not a complex number and so cannot match %s map key type",
+							joinFieldsPath(parts[:idxPart+1]), field.Name, tkey)
 					}
-					fallthrough
+					vkey = reflect.ValueOf(c).Convert(tkey)
 				default:
 					return smuggleValue{}, fmt.Errorf(
 						"field %q, %q cannot match unsupported %s map key type",
@@ -268,6 +368,140 @@ func buildFieldsPathFn(path string) (func(interface{}) (smuggleValue, error), er
 	}, nil
 }
 
+func getFieldsPathFn(fieldPath string) (reflect.Value, error) {
+	smuggleFnsMu.Lock()
+	defer smuggleFnsMu.Unlock()
+
+	if vfn, ok := smuggleFns[fieldPath]; ok {
+		return vfn, nil
+	}
+
+	fn, err := buildFieldsPathFn(fieldPath)
+	if err != nil {
+		return reflect.Value{}, err
+	}
+
+	vfn := reflect.ValueOf(fn)
+	smuggleFns[fieldPath] = vfn
+	return vfn, err
+}
+
+func getCaster(outType reflect.Type) reflect.Value {
+	smuggleFnsMu.Lock()
+	defer smuggleFnsMu.Unlock()
+
+	if vfn, ok := smuggleFns[outType]; ok {
+		return vfn
+	}
+
+	var fn reflect.Value
+
+	switch outType.Kind() {
+	case reflect.String:
+		fn = buildCaster(outType, true)
+
+	case reflect.Slice:
+		if outType.Elem().Kind() == reflect.Uint8 {
+			// Special case for slices of bytes: falls back on io.Reader if not []byte
+			fn = buildCaster(outType, false)
+			break
+		}
+		fallthrough
+
+	default:
+		// For all other types, take the received param and return
+		// it. Smuggle already converted got to the type of param, so the
+		// work is done.
+		inOut := []reflect.Type{outType}
+		fn = reflect.MakeFunc(
+			reflect.FuncOf(inOut, inOut, false),
+			func(args []reflect.Value) []reflect.Value { return args },
+		)
+	}
+
+	smuggleFns[outType] = fn
+	return fn
+}
+
+// buildCaster returns a function:
+//
+//	func(in any) (out outType, err error)
+//
+// dynamically checks…
+//   - if useString is false, as outType is a slice of bytes:
+//     1. in is a []byte or convertible to []byte
+//     2. in implements io.Reader
+//   - if useString is true, as outType is a string:
+//     1. in is a []byte or convertible to string
+//     2. in implements io.Reader
+func buildCaster(outType reflect.Type, useString bool) reflect.Value {
+	zeroRet := reflect.New(outType).Elem()
+
+	return reflect.MakeFunc(
+		reflect.FuncOf(
+			[]reflect.Type{types.Interface},
+			[]reflect.Type{outType, types.Error},
+			false,
+		),
+		func(args []reflect.Value) []reflect.Value {
+			if args[0].IsNil() {
+				return []reflect.Value{
+					zeroRet,
+					reflect.ValueOf(&ctxerr.Error{
+						Message:  "incompatible parameter type",
+						Got:      types.RawString("nil"),
+						Expected: types.RawString(outType.String() + " or convertible or io.Reader"),
+					}),
+				}
+			}
+
+			// 1st & only arg is always an interface
+			args[0] = args[0].Elem()
+
+			if ok, convertible := types.IsTypeOrConvertible(args[0], outType); ok {
+				if convertible {
+					return []reflect.Value{args[0].Convert(outType), nilError}
+				}
+				return []reflect.Value{args[0], nilError}
+			}
+
+			// Our caller encures Interface() can be called safely
+			switch ta := args[0].Interface().(type) {
+			case io.Reader:
+				var b bytes.Buffer
+				if _, err := b.ReadFrom(ta); err != nil {
+					return []reflect.Value{
+						zeroRet,
+						reflect.ValueOf(&ctxerr.Error{
+							Message: "an error occurred while reading from io.Reader",
+							Summary: ctxerr.NewSummary(err.Error()),
+						}),
+					}
+				}
+				var buf any
+				if useString {
+					buf = b.String()
+				} else {
+					buf = b.Bytes()
+				}
+				return []reflect.Value{
+					reflect.ValueOf(buf).Convert(outType),
+					nilError,
+				}
+
+			default:
+				return []reflect.Value{
+					zeroRet,
+					reflect.ValueOf(&ctxerr.Error{
+						Message:  "incompatible parameter type",
+						Got:      types.RawString(args[0].Type().String()),
+						Expected: types.RawString(outType.String() + " or convertible or io.Reader"),
+					}),
+				}
+			}
+		})
+}
+
 // summary(Smuggle): changes data contents or mutates it into another
 // type via a custom function or a struct fields-path before stepping
 // down in favor of generic comparison process
@@ -275,208 +509,290 @@ func buildFieldsPathFn(path string) (func(interface{}) (smuggleValue, error), er
 
 // Smuggle operator allows to change data contents or mutate it into
 // another type before stepping down in favor of generic comparison
-// process. Of course it is a smuggler operator. So "fn" is a function
+// process. Of course it is a smuggler operator. So fn is a function
 // that must take one parameter whose type must be convertible to the
-// type of the compared value (as a convenient shortcut, "fn" can be a
-// string specifying a fields-path through structs, see below for
-// details).
+// type of the compared value.
 //
-// "fn" must return at least one value. These value will be compared as is
-// to "expectedValue", here integer 28:
+// As convenient shortcuts, fn can be a string specifying a
+// fields-path through structs, maps & slices, or any other type, in
+// this case a simple cast is done (see below for details).
 //
-//   td.Cmp(t, "0028",
-//     td.Smuggle(func(value string) int {
-//       num, _ := strconv.Atoi(value)
-//       return num
-//     }, 28),
-//   )
+// fn must return at least one value. These value will be compared as is
+// to expectedValue, here integer 28:
 //
-// or using an other TestDeep operator, here Between(28, 30):
+//	td.Cmp(t, "0028",
+//	  td.Smuggle(func(value string) int {
+//	    num, _ := strconv.Atoi(value)
+//	    return num
+//	  }, 28),
+//	)
 //
-//   td.Cmp(t, "0029",
-//     td.Smuggle(func(value string) int {
-//       num, _ := strconv.Atoi(value)
-//       return num
-//     }, td.Between(28, 30)),
-//   )
+// or using an other [TestDeep] operator, here [Between](28, 30):
 //
-// "fn" can return a second boolean value, used to tell that a problem
+//	td.Cmp(t, "0029",
+//	  td.Smuggle(func(value string) int {
+//	    num, _ := strconv.Atoi(value)
+//	    return num
+//	  }, td.Between(28, 30)),
+//	)
+//
+// fn can return a second boolean value, used to tell that a problem
 // occurred and so stop the comparison:
 //
-//   td.Cmp(t, "0029",
-//     td.Smuggle(func(value string) (int, bool) {
-//       num, err := strconv.Atoi(value)
-//       return num, err == nil
-//     }, td.Between(28, 30)),
-//   )
+//	td.Cmp(t, "0029",
+//	  td.Smuggle(func(value string) (int, bool) {
+//	    num, err := strconv.Atoi(value)
+//	    return num, err == nil
+//	  }, td.Between(28, 30)),
+//	)
 //
-// "fn" can return a third string value which is used to describe the
+// fn can return a third string value which is used to describe the
 // test when a problem occurred (false second boolean value):
 //
-//   td.Cmp(t, "0029",
-//     td.Smuggle(func(value string) (int, bool, string) {
-//       num, err := strconv.Atoi(value)
-//       if err != nil {
-//         return 0, false, "string must contain a number"
-//       }
-//       return num, true, ""
-//     }, td.Between(28, 30)),
-//   )
+//	td.Cmp(t, "0029",
+//	  td.Smuggle(func(value string) (int, bool, string) {
+//	    num, err := strconv.Atoi(value)
+//	    if err != nil {
+//	      return 0, false, "string must contain a number"
+//	    }
+//	    return num, true, ""
+//	  }, td.Between(28, 30)),
+//	)
 //
-// Instead of returning (X, bool) or (X, bool, string), "fn" can
+// Instead of returning (X, bool) or (X, bool, string), fn can
 // return (X, error). When a problem occurs, the returned error is
 // non-nil, as in:
 //
-//   td.Cmp(t, "0029",
-//     td.Smuggle(func(value string) (int, error) {
-//       num, err := strconv.Atoi(value)
-//       return num, err
-//     }, td.Between(28, 30)),
-//   )
+//	td.Cmp(t, "0029",
+//	  td.Smuggle(func(value string) (int, error) {
+//	    num, err := strconv.Atoi(value)
+//	    return num, err
+//	  }, td.Between(28, 30)),
+//	)
 //
 // Which can be simplified to:
 //
-//   td.Cmp(t, "0029", td.Smuggle(strconv.Atoi, td.Between(28, 30)))
+//	td.Cmp(t, "0029", td.Smuggle(strconv.Atoi, td.Between(28, 30)))
 //
 // Imagine you want to compare that the Year of a date is between 2010
 // and 2020:
 //
-//   td.Cmp(t, time.Date(2015, time.May, 1, 1, 2, 3, 0, time.UTC),
-//     td.Smuggle(func(date time.Time) int { return date.Year() },
-//       td.Between(2010, 2020)),
-//   )
+//	td.Cmp(t, time.Date(2015, time.May, 1, 1, 2, 3, 0, time.UTC),
+//	  td.Smuggle(func(date time.Time) int { return date.Year() },
+//	    td.Between(2010, 2020)),
+//	)
 //
 // In this case the data location forwarded to next test will be
 // something like "DATA.MyTimeField<smuggled>", but you can act on it
-// too by returning a SmuggledGot struct (by value or by address):
+// too by returning a [SmuggledGot] struct (by value or by address):
 //
-//   td.Cmp(t, time.Date(2015, time.May, 1, 1, 2, 3, 0, time.UTC),
-//     td.Smuggle(func(date time.Time) SmuggledGot {
-//       return SmuggledGot{
-//         Name: "Year",
-//         Got:  date.Year(),
-//       }
-//     }, td.Between(2010, 2020)),
-//   )
+//	td.Cmp(t, time.Date(2015, time.May, 1, 1, 2, 3, 0, time.UTC),
+//	  td.Smuggle(func(date time.Time) SmuggledGot {
+//	    return SmuggledGot{
+//	      Name: "Year",
+//	      Got:  date.Year(),
+//	    }
+//	  }, td.Between(2010, 2020)),
+//	)
 //
 // then the data location forwarded to next test will be something like
-// "DATA.MyTimeField.Year". The "."  between the current path (here
+// "DATA.MyTimeField.Year". The "." between the current path (here
 // "DATA.MyTimeField") and the returned Name "Year" is automatically
 // added when Name starts with a Letter.
 //
-// Note that SmuggledGot and *SmuggledGot returns are treated equally,
-// and they are only used when "fn" has only one returned value or
-// when the second boolean returned value is true.
+// Note that [SmuggledGot] and [*SmuggledGot] returns are treated
+// equally, and they are only used when fn has only one returned value
+// or when the second boolean returned value is true.
 //
 // Of course, all cases can go together:
 //
-//   // Accepts a "YYYY/mm/DD HH:MM:SS" string to produce a time.Time and tests
-//   // whether this date is contained between 2 hours before now and now.
-//   td.Cmp(t, "2020-01-25 12:13:14",
-//     td.Smuggle(func(date string) (*SmuggledGot, bool, string) {
-//       date, err := time.Parse("2006/01/02 15:04:05", date)
-//       if err != nil {
-//         return nil, false, `date must conform to "YYYY/mm/DD HH:MM:SS" format`
-//       }
-//       return &SmuggledGot{
-//         Name: "Date",
-//         Got:  date,
-//       }, true, ""
-//     }, td.Between(time.Now().Add(-2*time.Hour), time.Now())),
-//   )
+//	// Accepts a "YYYY/mm/DD HH:MM:SS" string to produce a time.Time and tests
+//	// whether this date is contained between 2 hours before now and now.
+//	td.Cmp(t, "2020-01-25 12:13:14",
+//	  td.Smuggle(func(date string) (*SmuggledGot, bool, string) {
+//	    date, err := time.Parse("2006/01/02 15:04:05", date)
+//	    if err != nil {
+//	      return nil, false, `date must conform to "YYYY/mm/DD HH:MM:SS" format`
+//	    }
+//	    return &SmuggledGot{
+//	      Name: "Date",
+//	      Got:  date,
+//	    }, true, ""
+//	  }, td.Between(time.Now().Add(-2*time.Hour), time.Now())),
+//	)
 //
 // or:
 //
-//   // Accepts a "YYYY/mm/DD HH:MM:SS" string to produce a time.Time and tests
-//   // whether this date is contained between 2 hours before now and now.
-//   td.Cmp(t, "2020-01-25 12:13:14",
-//     td.Smuggle(func(date string) (*SmuggledGot, error) {
-//       date, err := time.Parse("2006/01/02 15:04:05", date)
-//       if err != nil {
-//         return nil, err
-//       }
-//       return &SmuggledGot{
-//         Name: "Date",
-//         Got:  date,
-//       }, nil
-//     }, td.Between(time.Now().Add(-2*time.Hour), time.Now())),
-//   )
+//	// Accepts a "YYYY/mm/DD HH:MM:SS" string to produce a time.Time and tests
+//	// whether this date is contained between 2 hours before now and now.
+//	td.Cmp(t, "2020-01-25 12:13:14",
+//	  td.Smuggle(func(date string) (*SmuggledGot, error) {
+//	    date, err := time.Parse("2006/01/02 15:04:05", date)
+//	    if err != nil {
+//	      return nil, err
+//	    }
+//	    return &SmuggledGot{
+//	      Name: "Date",
+//	      Got:  date,
+//	    }, nil
+//	  }, td.Between(time.Now().Add(-2*time.Hour), time.Now())),
+//	)
 //
 // Smuggle can also be used to access a struct field embedded in
 // several struct layers.
 //
-//   type A struct{ Num int }
-//   type B struct{ As map[string]*A }
-//   type C struct{ B B }
-//   got := C{B: B{As: map[string]*A{"foo": {Num: 12}}}}
+//	type A struct{ Num int }
+//	// func (a *A) String() string { return fmt.Sprintf("Num is %d", a.Num) }
+//	type B struct{ As map[string]*A }
+//	type C struct{ B B }
+//	got := C{B: B{As: map[string]*A{"foo": {Num: 12}}}}
 //
-//   // Tests that got.B.A.Num is 12
-//   td.Cmp(t, got,
-//     td.Smuggle(func(c C) int {
-//       return c.B.As["foo"].Num
-//     }, 12))
+//	// Tests that got.B.A.Num is 12
+//	td.Cmp(t, got,
+//	  td.Smuggle(func(c C) int {
+//	    return c.B.As["foo"].Num
+//	  }, 12))
 //
-// As brought up above, a fields-path can be passed as "fn" value
-// instead of a function pointer. Using this feature, the Cmp
+// As brought up above, a fields-path can be passed as fn value
+// instead of a function pointer. Using this feature, the [Cmp]
 // call in the above example can be rewritten as follows:
 //
-//   // Tests that got.B.As["foo"].Num is 12
-//   td.Cmp(t, got, td.Smuggle("B.As[foo].Num", 12))
+//	// Tests that got.B.As["foo"].Num is 12
+//	td.Cmp(t, got, td.Smuggle("B.As[foo].Num", 12))
 //
-// Contrary to JSONPointer operator, private fields can be
-// followed. Arrays, slices and maps work using the index/key inside
-// square brackets (e.g. [12] or [foo]). Maps work only for simple key
-// types (string or numbers), without "" when using strings
-// (e.g. [foo]).
+// For convenience, if a map[string]… is addressed, it can be done
+// like a struct field as "foo" key in:
+//
+//	td.Cmp(t, got, td.Smuggle("B.As.foo.Num", 12))
+//
+// In addition, simple public methods can also be called like in:
+//
+//	td.Cmp(t, got, td.Smuggle("B.As[foo].String()", "Num is 12"))
+//
+// Allowed methods must not take any parameter and must return one
+// value or a value and an error. For the latter case, if the method
+// returns a non-nil error, the comparison fails. The comparison also
+// fails if a panic occurs or if a method cannot be called. No private
+// fields should be traversed before calling the method. For fun,
+// consider a more complex example involving [reflect] and chaining
+// method calls:
+//
+//	got := reflect.Valueof(&C{B: B{As: map[string]*A{"foo": {Num: 12}}}})
+//	td.Cmp(t, got, td.Smuggle("Elem().Interface().B.As[foo].String()", "Num is 12"))
+//
+// Contrary to [JSONPointer] operator, private fields can be followed
+// and public methods on public fields can be called. Arrays, slices
+// and maps work using the index/key inside square brackets (e.g. [12]
+// or [foo]). Maps work only for simple key types (string or numbers),
+// without "" when using strings (e.g. [foo]).
 //
 // Behind the scenes, a temporary function is automatically created to
-// achieve the same goal, but add some checks against nil values and
-// auto-dereference interfaces and pointers, even on several levels,
+// achieve the same goal, but adds some checks against nil values and
+// auto-dereferences interfaces and pointers, even on several levels,
 // like in:
 //
-//   type A struct{ N interface{} }
-//   num := 12
-//   pnum := &num
-//   td.Cmp(t, A{N: &pnum}, td.Smuggle("N", 12))
+//	type A struct{ N any }
+//	num := 12
+//	pnum := &num
+//	td.Cmp(t, A{N: &pnum}, td.Smuggle("N", 12))
 //
-// The difference between Smuggle and Code operators is that Code is
-// used to do a final comparison while Smuggle transforms the data and
-// then steps down in favor of generic comparison process. Moreover,
-// the type accepted as input for the function is more lax to
-// facilitate the tests writing (e.g. the function can accept a float64
-// and the got value be an int). See examples. On the other hand, the
-// output type is strict and must match exactly the expected value
-// type. The fields-path string "fn" shortcut is not available with
-// Code operator.
+// Last but not least, a simple type can be passed as fn to operate
+// a cast, handling specifically strings and slices of bytes:
 //
-// TypeBehind method returns the reflect.Type of only parameter of
-// "fn". For the case where "fn" is a fields-path, it is always
-// interface{}, as the type can not be known in advance.
-func Smuggle(fn, expectedValue interface{}) TestDeep {
-	vfn := reflect.ValueOf(fn)
-
+//	td.Cmp(t, `{"foo":1}`, td.Smuggle(json.RawMessage{}, td.JSON(`{"foo":1}`)))
+//	// or equally
+//	td.Cmp(t, `{"foo":1}`, td.Smuggle(json.RawMessage(nil), td.JSON(`{"foo":1}`)))
+//
+// converts on the fly a string to a [json.RawMessage] so [JSON] operator
+// can parse it as JSON. This is mostly a shortcut for:
+//
+//	td.Cmp(t, `{"foo":1}`, td.Smuggle(
+//	  func(r json.RawMessage) json.RawMessage { return r },
+//	  td.JSON(`{"foo":1}`)))
+//
+// except that for strings and slices of bytes (like here), it accepts
+// [io.Reader] interface too:
+//
+//	var body io.Reader
+//	// …
+//	td.Cmp(t, body, td.Smuggle(json.RawMessage{}, td.JSON(`{"foo":1}`)))
+//	// or equally
+//	td.Cmp(t, body, td.Smuggle(json.RawMessage(nil), td.JSON(`{"foo":1}`)))
+//
+// This last example allows to easily inject body content into JSON
+// operator.
+//
+// The difference between Smuggle and [Code] operators is that [Code]
+// is used to do a final comparison while Smuggle transforms the data
+// and then steps down in favor of generic comparison
+// process. Moreover, the type accepted as input for the function is
+// more lax to facilitate the writing of tests (e.g. the function can
+// accept a float64 and the got value be an int). See examples. On the
+// other hand, the output type is strict and must match exactly the
+// expected value type. The fields-path string fn shortcut and the
+// cast feature are not available with [Code] operator.
+//
+// TypeBehind method returns the [reflect.Type] of only parameter of
+// fn. For the case where fn is a fields-path, it is always
+// any, as the type can not be known in advance.
+//
+// See also [Code], [JSONPointer] and [Flatten].
+//
+// [json.RawMessage]: https://pkg.go.dev/encoding/json#RawMessage
+func Smuggle(fn, expectedValue any) TestDeep {
 	s := tdSmuggle{
 		tdSmugglerBase: newSmugglerBase(expectedValue),
 	}
 
-	const usage = "(FUNC|FIELDS_PATH, TESTDEEP_OPERATOR|EXPECTED_VALUE)"
+	const usage = "(FUNC|FIELDS_PATH|ANY_TYPE, TESTDEEP_OPERATOR|EXPECTED_VALUE)"
 	const fullUsage = "Smuggle" + usage
 
-	switch vfn.Kind() {
-	case reflect.String:
-		fn, err := buildFieldsPathFn(vfn.String())
+	var vfn reflect.Value
+
+	switch rfn := fn.(type) {
+	case reflect.Type:
+		switch rfn.Kind() {
+		case reflect.Func, reflect.Invalid, reflect.Interface:
+			s.err = ctxerr.OpBad("Smuggle",
+				"usage: Smuggle%s, ANY_TYPE reflect.Type cannot be Func nor Interface", usage)
+			return &s
+
+		default:
+			vfn = getCaster(rfn)
+			s.str = "type:" + rfn.String()
+		}
+
+	case string:
+		if rfn == "" {
+			vfn = getCaster(reflect.TypeOf(fn))
+			s.str = "type:string"
+			break
+		}
+		var err error
+		vfn, err = getFieldsPathFn(rfn)
 		if err != nil {
 			s.err = ctxerr.OpBad("Smuggle", "Smuggle%s: %s", usage, err)
 			return &s
 		}
-		vfn = reflect.ValueOf(fn)
-
-	case reflect.Func:
-		// nothing to check
+		s.str = strconv.Quote(rfn)
 
 	default:
-		s.err = ctxerr.OpBadUsage("Smuggle", usage, fn, 1, true)
-		return &s
+		vfn = reflect.ValueOf(fn)
+		switch vfn.Kind() {
+		case reflect.Func:
+			s.str = vfn.Type().String()
+			// nothing to check
+
+		case reflect.Invalid, reflect.Interface:
+			s.err = ctxerr.OpBad("Smuggle",
+				"usage: Smuggle%s, ANY_TYPE cannot be nil nor Interface", usage)
+			return &s
+
+		default:
+			typ := vfn.Type()
+			vfn = getCaster(typ)
+			s.str = "type:" + typ.String()
+		}
 	}
 
 	fnType := vfn.Type()
@@ -523,8 +839,13 @@ func Smuggle(fn, expectedValue interface{}) TestDeep {
 }
 
 func (s *tdSmuggle) laxConvert(got reflect.Value) (reflect.Value, bool) {
-	if got.IsValid() && got.Type().ConvertibleTo(s.argType) {
-		return got.Convert(s.argType), true
+	if got.IsValid() {
+		if types.IsConvertible(got, s.argType) {
+			return got.Convert(s.argType), true
+		}
+	} else if s.argType == types.Interface {
+		// nil only accepted if any expected
+		return reflect.New(types.Interface).Elem(), true
 	}
 	return got, false
 }
@@ -627,7 +948,7 @@ func (s *tdSmuggle) String() string {
 	if s.err != nil {
 		return s.stringError()
 	}
-	return "Smuggle(" + s.function.Type().String() + ")"
+	return "Smuggle(" + s.str + ", " + util.ToString(s.expectedValue) + ")"
 }
 
 func (s *tdSmuggle) TypeBehind() reflect.Type {

@@ -26,6 +26,7 @@ import (
 	"sigs.k8s.io/external-dns/provider/akamai"
 	"sigs.k8s.io/external-dns/provider/alibabacloud"
 	"sigs.k8s.io/external-dns/provider/aws"
+	"sigs.k8s.io/external-dns/provider/bluecat"
 	"sigs.k8s.io/external-dns/provider/awssd"
 	"sigs.k8s.io/external-dns/provider/azure"
 	"sigs.k8s.io/external-dns/provider/civo"
@@ -36,6 +37,7 @@ import (
 	"sigs.k8s.io/external-dns/provider/gandi"
 	"sigs.k8s.io/external-dns/provider/godaddy"
 	"sigs.k8s.io/external-dns/provider/google"
+	"sigs.k8s.io/external-dns/provider/infoblox"
 	"sigs.k8s.io/external-dns/provider/inmemory"
 	"sigs.k8s.io/external-dns/provider/linode"
 	"sigs.k8s.io/external-dns/provider/ns1"
@@ -86,6 +88,7 @@ func providers(selector string) (ProviderConstructor, bool) {
 		externaldns.ProviderAzure:        azure.New,
 		externaldns.ProviderAzureDNS:     azure.New,
 		externaldns.ProviderAzurePrivate: azure.NewPrivate,
+		externaldns.ProviderBlueCat:      bluecat.New,
 		externaldns.ProviderCivo:         civo.New,
 		externaldns.ProviderCloudflare:   cloudflare.New,
 		externaldns.ProviderCoreDNS:      coredns.New,
@@ -95,6 +98,7 @@ func providers(selector string) (ProviderConstructor, bool) {
 		externaldns.ProviderGandi:        gandi.New,
 		externaldns.ProviderGoDaddy:      godaddy.New,
 		externaldns.ProviderGoogle:       google.New,
+		externaldns.ProviderInfoblox:     infoblox.New,
 		externaldns.ProviderInMemory:     inmemory.New,
 		externaldns.ProviderLinode:       linode.New,
 		externaldns.ProviderNS1:          ns1.New,

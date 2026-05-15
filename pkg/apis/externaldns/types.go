@@ -123,6 +123,14 @@ type Config struct {
 	AzureMaxRetriesCount                          int
 	BatchChangeSize                               int
 	BatchChangeInterval                           time.Duration
+	BluecatDNSConfiguration                       string
+	BluecatConfigFile                             string
+	BluecatDNSView                                string
+	BluecatGatewayHost                            string
+	BluecatRootZone                               string
+	BluecatDNSServerName                          string
+	BluecatDNSDeployType                          string
+	BluecatSkipTLSVerify                          bool
 	CloudflareProxied                             bool
 	CloudflareCustomHostnames                     bool
 	CloudflareDNSRecordsPerPage                   int
@@ -139,6 +147,18 @@ type Config struct {
 	AkamaiAccessToken                             string
 	AkamaiEdgercPath                              string
 	AkamaiEdgercSection                           string
+	InfobloxGridHost                              string
+	InfobloxWapiPort                              int
+	InfobloxWapiUsername                          string
+	InfobloxWapiPassword                          string `secure:"yes"`
+	InfobloxWapiVersion                           string
+	InfobloxSSLVerify                             bool
+	InfobloxView                                  string
+	InfobloxMaxResults                            int
+	InfobloxFQDNRegEx                             string
+	InfobloxNameRegEx                             string
+	InfobloxCreatePTR                             bool
+	InfobloxCacheDuration                         int
 	OCIConfigFile                                 string
 	OCICompartmentOCID                            string
 	OCIAuthInstancePrincipal                      bool
@@ -267,6 +287,8 @@ var defaultConfig = &Config{
 	AzureMaxRetriesCount:        3,
 	BatchChangeSize:             200,
 	BatchChangeInterval:         time.Second,
+	BluecatDNSDeployType:        "no-deploy",
+	BluecatConfigFile:           "/etc/kubernetes/bluecat.json",
 	CloudflareCustomHostnamesCertificateAuthority: "none",
 	CloudflareCustomHostnames:                     false,
 	CloudflareCustomHostnamesMinTLSVersion:        "1.0",
@@ -315,6 +337,18 @@ var defaultConfig = &Config{
 	IgnoreIngressRulesSpec:       false,
 	IgnoreIngressTLSSpec:         false,
 	IngressClassNames:            nil,
+	InfobloxGridHost:             "",
+	InfobloxWapiPort:             443,
+	InfobloxWapiUsername:         "admin",
+	InfobloxWapiPassword:         "",
+	InfobloxWapiVersion:         "2.3.1",
+	InfobloxSSLVerify:            true,
+	InfobloxView:                "",
+	InfobloxMaxResults:           0,
+	InfobloxFQDNRegEx:           "",
+	InfobloxNameRegEx:           "",
+	InfobloxCreatePTR:           false,
+	InfobloxCacheDuration:        0,
 	InMemoryZones:                []string{},
 	Interval:                     time.Minute,
 	KubeConfig:                   "",
@@ -414,6 +448,7 @@ var ProviderNames = []string{
 	ProviderAzure,
 	ProviderAzureDNS,
 	ProviderAzurePrivate,
+	ProviderBlueCat,
 	ProviderCivo,
 	ProviderCloudflare,
 	ProviderCoreDNS,
@@ -422,6 +457,7 @@ var ProviderNames = []string{
 	ProviderGandi,
 	ProviderGoDaddy,
 	ProviderGoogle,
+	ProviderInfoblox,
 	ProviderInMemory,
 	ProviderLinode,
 	ProviderNS1,
@@ -613,6 +649,28 @@ func bindFlags(b flags.FlagBinder, cfg *Config) {
 	b.StringVar("azure-user-assigned-identity-client-id", "When using the Azure provider, override the client id of user assigned identity in config file (optional)", "", &cfg.AzureUserAssignedIdentityClientID)
 	b.DurationVar("azure-zones-cache-duration", "When using the Azure provider, set the zones list cache TTL (0s to disable).", defaultConfig.AzureZonesCacheDuration, &cfg.AzureZonesCacheDuration)
 	b.IntVar("azure-maxretries-count", "When using the Azure provider, set the number of retries for API calls (When less than 0, it disables retries). (optional)", defaultConfig.AzureMaxRetriesCount, &cfg.AzureMaxRetriesCount)
+
+	b.StringVar("bluecat-dns-configuration", "When using the Bluecat provider, specify the Bluecat DNS configuration string (optional when --provider=bluecat)", defaultConfig.BluecatDNSConfiguration, &cfg.BluecatDNSConfiguration)
+	b.StringVar("bluecat-config-file", "When using the Bluecat provider, specify the Bluecat configuration file (optional when --provider=bluecat)", defaultConfig.BluecatConfigFile, &cfg.BluecatConfigFile)
+	b.StringVar("bluecat-dns-view", "When using the Bluecat provider, specify the Bluecat DNS view string (optional when --provider=bluecat)", defaultConfig.BluecatDNSView, &cfg.BluecatDNSView)
+	b.StringVar("bluecat-gateway-host", "When using the Bluecat provider, specify the Bluecat Gateway Host (optional when --provider=bluecat)", defaultConfig.BluecatGatewayHost, &cfg.BluecatGatewayHost)
+	b.StringVar("bluecat-root-zone", "When using the Bluecat provider, specify the Bluecat root zone (optional when --provider=bluecat)", defaultConfig.BluecatRootZone, &cfg.BluecatRootZone)
+	b.BoolVar("bluecat-skip-tls-verify", "When using the Bluecat provider, specify to skip TLS verification (optional when --provider=bluecat)", defaultConfig.BluecatSkipTLSVerify, &cfg.BluecatSkipTLSVerify)
+	b.StringVar("bluecat-dns-server-name", "When using the Bluecat provider, specify the Bluecat DNS Server to initiate deploys against (optional when --provider=bluecat)", defaultConfig.BluecatDNSServerName, &cfg.BluecatDNSServerName)
+	b.StringVar("bluecat-dns-deploy-type", "When using the Bluecat provider, specify the type of DNS deployment to initiate after records are updated. Valid options are 'full-deploy' and 'no-deploy' (optional when --provider=bluecat)", defaultConfig.BluecatDNSDeployType, &cfg.BluecatDNSDeployType)
+
+	b.StringVar("infoblox-grid-host", "When using the Infoblox provider, specify the Grid Manager host (required when --provider=infoblox)", defaultConfig.InfobloxGridHost, &cfg.InfobloxGridHost)
+	b.IntVar("infoblox-wapi-port", "When using the Infoblox provider, specify the WAPI port (default: 443)", defaultConfig.InfobloxWapiPort, &cfg.InfobloxWapiPort)
+	b.StringVar("infoblox-wapi-username", "When using the Infoblox provider, specify the WAPI username (default: admin)", defaultConfig.InfobloxWapiUsername, &cfg.InfobloxWapiUsername)
+	b.StringVar("infoblox-wapi-password", "When using the Infoblox provider, specify the WAPI password (required when --provider=infoblox)", defaultConfig.InfobloxWapiPassword, &cfg.InfobloxWapiPassword)
+	b.StringVar("infoblox-wapi-version", "When using the Infoblox provider, specify the WAPI version (default: 2.3.1)", defaultConfig.InfobloxWapiVersion, &cfg.InfobloxWapiVersion)
+	b.BoolVar("infoblox-ssl-verify", "When using the Infoblox provider, specify whether to verify the SSL certificate (default: true, disable with --no-infoblox-ssl-verify)", defaultConfig.InfobloxSSLVerify, &cfg.InfobloxSSLVerify)
+	b.StringVar("infoblox-view", "DNS view (default: \"\")", defaultConfig.InfobloxView, &cfg.InfobloxView)
+	b.IntVar("infoblox-max-results", "Add _max_results as query parameter to the URL on all API requests. The default is 0 which means _max_results is not set and the default of the server is used.", defaultConfig.InfobloxMaxResults, &cfg.InfobloxMaxResults)
+	b.StringVar("infoblox-fqdn-regex", "Apply this regular expression as a filter for obtaining zone_auth objects. This is disabled by default.", defaultConfig.InfobloxFQDNRegEx, &cfg.InfobloxFQDNRegEx)
+	b.StringVar("infoblox-name-regex", "Apply this regular expression as a filter on the name field for obtaining infoblox records. This is disabled by default.", defaultConfig.InfobloxNameRegEx, &cfg.InfobloxNameRegEx)
+	b.BoolVar("infoblox-create-ptr", "When using the Infoblox provider, create a ptr entry in addition to an entry", defaultConfig.InfobloxCreatePTR, &cfg.InfobloxCreatePTR)
+	b.IntVar("infoblox-cache-duration", "When using the Infoblox provider, set the record TTL (0s to disable).", defaultConfig.InfobloxCacheDuration, &cfg.InfobloxCacheDuration)
 
 	b.IntVar("batch-change-size", "Set the maximum number of DNS record changes that will be submitted to the provider in each batch (optional)", defaultConfig.BatchChangeSize, &cfg.BatchChangeSize)
 	b.DurationVar("batch-change-interval", "Set the interval between batch changes (optional, default: 1s)", defaultConfig.BatchChangeInterval, &cfg.BatchChangeInterval)
